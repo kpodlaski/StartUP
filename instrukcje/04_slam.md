@@ -36,7 +36,7 @@ Uruchom `wezly_i_tematy()`. Znajdź na liście węzeł LiDAR-u i temat `/scan`, 
 2. Uruchom `uruchom_slam()`. Komunikat potwierdzi, że SLAM działa.
 3. Uruchom `panel_sterowania(podglad=True)` i objedź tor przyciskami. Obok przycisków zobaczysz mapę na żywo: robot (fioletowa strzałka), skan LiDAR-u (czerwone punkty) i rosnącą mapę. Obserwuj, jak mapa rośnie.
 4. Obserwuj zamknięcie pętli: co się dzieje z mapą, gdy robot wraca w znane miejsce?
-5. Uruchom `pokaz_mape()` i zapisz wynik do tabeli. Uruchom `zapisz_mape("zespolN_mapa1")`, wstawiając zamiast N numer zespołu.
+5. Uruchom `pokaz_mape()` i zapisz wynik do tabeli. Uruchom `zapisz_mape("zespolN_mapa1")`, wstawiając zamiast N numer zespołu. Mapa zapisuje się na robocie (z tej kopii korzysta nawigacja w ćwiczeniu 7), a jej kopia z podglądem `.png` trafia do katalogu `mapy/` obok notatników.
 
 ### Krok 3: eksperymenty z parametrami (18 min)
 Prowadzący przydzieli Waszemu zespołowi **dwa eksperymenty** z listy poniżej. Przed każdym eksperymentem: robot na punkt S, uruchomić komórkę z nowymi parametrami (SLAM zaczyna od pustej mapy), objechać tor tak samo jak w kroku 2.

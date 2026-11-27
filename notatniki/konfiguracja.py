@@ -54,7 +54,9 @@ ROBOT_UZYTKOWNIK = "jetbot"            # login ssh na Jetbocie                  
 # Hasło ssh (domyślne na obrazie Waveshare). Gdy w kontenerze jest klucz ssh dopisany na robocie, używany jest klucz;
 # hasło to droga zapasowa i domyślna. Roboty są w zamkniętej sieci warsztatu — hasło jawnie w pliku jest tu akceptowalne.
 ROBOT_HASLO = "jetbot"                                                                          # SPRAWDZIĆ
-ROBOT_KATALOG_MAP = "~/mapy"           # gdzie na robocie zapisujemy mapy z SLAM
+ROBOT_KATALOG_MAP = "~/mapy"           # gdzie na robocie zapisujemy mapy z SLAM (oryginał — z niego korzysta nawigacja)
+# Kopia map na stacji (pgm + yaml + podgląd png), widoczna w przeglądarce plików Jupytera; nie trafia do repo.
+KATALOG_MAP_STACJI = os.path.join(os.path.dirname(os.path.abspath(__file__)), "mapy")
 
 # Polecenie przygotowujące środowisko ROS na robocie (wykonywane przed każdym poleceniem zdalnym).
 ROBOT_SRODOWISKO = (

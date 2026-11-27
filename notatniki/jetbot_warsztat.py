@@ -1261,15 +1261,53 @@ def zatrzymaj_slam(cicho=False):
 
 
 def zapisz_mape(nazwa):
-    """Zapisuje bieżącą mapę na robocie (pliki <nazwa>.pgm i <nazwa>.yaml)."""
+    """Zapisuje bieżącą mapę: NA ROBOCIE (tę bierze nawigacja) i kopię na tej stacji.
+
+    map_saver działa na robocie, więc oryginał (<nazwa>.pgm + <nazwa>.yaml) leży w K.ROBOT_KATALOG_MAP
+    na Jetbocie — nie na stacji. Kopię (te dwa pliki + podgląd <nazwa>.png) ściągamy do K.KATALOG_MAP_STACJI,
+    żeby było ją widać w przeglądarce plików Jupytera i żeby została po wyłączeniu robota.
+    """
     _wymaga_robota("Zapis mapy")
     nazwa = nazwa.replace(" ", "_")
-    w = _na_robocie(K.POLECENIA_ROBOTA["zapisz_mape"].format(katalog=K.ROBOT_KATALOG_MAP, nazwa=nazwa))
-    if w.returncode == 0:
-        _info(f"Mapa zapisana: {K.ROBOT_KATALOG_MAP}/{nazwa}.yaml")
-    else:
+    w = _na_robocie(K.POLECENIA_ROBOTA["zapisz_mape"].format(katalog=K.ROBOT_KATALOG_MAP, nazwa=nazwa)
+                    + f" && readlink -f {K.ROBOT_KATALOG_MAP}/{nazwa}.yaml")
+    if w.returncode != 0:
         _info("Nie udało się zapisać mapy:\n" + w.stdout[-500:] + w.stderr[-500:])
-    return w.returncode == 0
+        return False
+    sciezka_robot = w.stdout.strip().splitlines()[-1] if w.stdout.strip() else f"{K.ROBOT_KATALOG_MAP}/{nazwa}.yaml"
+    _info(f"Mapa zapisana NA ROBOCIE ({_nazwa_robota()}): {sciezka_robot} — tej mapy używa uruchom_nawigacje(\"{nazwa}\").")
+    kopia = _skopiuj_mape_na_stacje(sciezka_robot, nazwa)
+    if kopia:
+        _info(f"Kopia na tej stacji: {os.path.relpath(kopia, os.getcwd())} (podgląd: otwórz w przeglądarce plików po lewej).")
+    return True
+
+
+def _skopiuj_mape_na_stacje(sciezka_yaml, nazwa):
+    """Ściąga <nazwa>.yaml i .pgm z robota do K.KATALOG_MAP_STACJI i robi podgląd PNG. Zwraca ścieżkę PNG albo None."""
+    os.makedirs(K.KATALOG_MAP_STACJI, exist_ok=True)
+    cel = f"{K.ROBOT_UZYTKOWNIK}@{K.ROBOT_IP}"
+    pgm = sciezka_yaml[:-len(".yaml")] + ".pgm"
+    try:
+        w = subprocess.run(["scp", *_SSH_OPCJE, f"{cel}:{sciezka_yaml}", f"{cel}:{pgm}", K.KATALOG_MAP_STACJI + "/"],
+                           capture_output=True, text=True, timeout=60, **_ssh_srodowisko())
+    except (OSError, subprocess.TimeoutExpired) as e:
+        _info(f"Nie udało się skopiować mapy na stację ({e}). Oryginał na robocie jest w porządku.")
+        return None
+    if w.returncode != 0:
+        _info(f"Nie udało się skopiować mapy na stację ({w.stderr.strip()[-300:]}). Oryginał na robocie jest w porządku.")
+        return None
+    try:
+        from PIL import Image
+        img = np.array(Image.open(os.path.join(K.KATALOG_MAP_STACJI, f"{nazwa}.pgm")))
+        ys, xs = np.where(img != 205)                       # 205 = nieznane (map_saver)
+        if len(xs):
+            img = img[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+        png = os.path.join(K.KATALOG_MAP_STACJI, f"{nazwa}.png")
+        Image.fromarray(img).save(png)
+        return png
+    except Exception as e:
+        _info(f"Mapa skopiowana do {K.KATALOG_MAP_STACJI}, ale podgląd PNG się nie udał ({e}).")
+        return os.path.join(K.KATALOG_MAP_STACJI, f"{nazwa}.pgm")
 
 
 def lista_map():
@@ -1277,7 +1315,11 @@ def lista_map():
     _wymaga_robota("Lista map")
     w = _na_robocie(f"ls -1 {K.ROBOT_KATALOG_MAP}/*.yaml 2>/dev/null | xargs -n1 basename | sed 's/.yaml$//'")
     mapy = [m for m in w.stdout.split() if m]
-    print("Zapisane mapy:", ", ".join(mapy) if mapy else "(brak)")
+    print(f"Mapy na robocie ({K.ROBOT_KATALOG_MAP}):", ", ".join(mapy) if mapy else "(brak)")
+    if os.path.isdir(K.KATALOG_MAP_STACJI):
+        na_stacji = sorted(f[:-4] for f in os.listdir(K.KATALOG_MAP_STACJI) if f.endswith(".png"))
+        print(f"Podglądy na tej stacji ({os.path.relpath(K.KATALOG_MAP_STACJI, os.getcwd())}/):",
+              ", ".join(na_stacji) if na_stacji else "(brak)")
     return mapy
 
 
