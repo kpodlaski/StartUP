@@ -134,7 +134,7 @@ if errorlevel 1 (
 )
 echo.
 echo === Gotowe. Jupyter: http://127.0.0.1:8888
-echo     Robota wybiera prowadzacy w notatniku 00: wybierz_robota(N)
+echo     Robota wybiera sie w notatniku 00: wybierz_robota("adres IP robota")
 timeout /t 5 >nul
 start "" http://127.0.0.1:8888
 timeout /t 10

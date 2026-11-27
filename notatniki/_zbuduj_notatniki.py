@@ -24,11 +24,11 @@ NOTATNIKI = {
 ("md", """# Ćwiczenie 0: pierwsze kroki
 Komórkę uruchamiasz klawiszami **Shift + Enter**. Uruchamiaj komórki **po kolei, od góry**.
 Zmieniaj tylko wartości w liniach oznaczonych `# ZMIEŃ TUTAJ`."""),
-("md", "**Krok 1.** Połączenie z robotem. W `wybierz_robota(...)` wpisz numer z naklejki na Waszym robocie. "
+("md", "**Krok 1.** Połączenie z robotem. W `wybierz_robota(...)` wpisz adres IP Waszego robota (w cudzysłowie, poda go prowadzący). "
  "Uruchomienie programów na robocie trwa ok. 30–60 s. Ma się pojawić napis *„Połączono z robotem”*. "
- "**Sprawdź, czy numer w nawiasie kwadratowym, np. `[robot 3]`, zgadza się z naklejką na Waszym robocie.** Jeśli nie, zawołaj prowadzącego."),
+ "**Sprawdź, czy adres w nawiasie kwadratowym, np. `[robot 192.168.0.131]`, to adres Waszego robota.** Jeśli nie, zawołaj prowadzącego."),
 ("kod", """from jetbot_warsztat import *
-wybierz_robota(1)   # ZMIEŃ TUTAJ: numer z naklejki na Waszym robocie
+wybierz_robota("192.168.0.___")   # ZMIEŃ TUTAJ: adres IP Waszego robota
 uruchom_robota()"""),
 ("md", "**Krok 2.** Co działa w robocie? Przy napędzie, LiDAR-ze i kamerze powinien być znak ✔."),
 ("kod", "status()"),

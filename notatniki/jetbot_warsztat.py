@@ -14,7 +14,7 @@ Co tu jest:
   * nawigacja (move_base + AMCL): pozycja startowa, jazda do celu, parametry,
   * szukanie obiektu kamerą + detektorem: rozglądanie się, dojazd sterowany obrazem, patrol po punktach mapy.
 
-Wybór robota: `wybierz_robota(N)` w notatniku (zapamiętywany w konfiguracja.PLIK_WYBORU), bez parametrów kontenera.
+Wybór robota: `wybierz_robota("IP")` (albo numer z konfiguracja.ROBOTY_IP) w notatniku (zapamiętywany w konfiguracja.PLIK_WYBORU), bez parametrów kontenera.
 
 Tryb demonstracyjny (`wybierz_robota("demo")` lub WARSZTAT_DEMO=1) symuluje LiDAR, kamerę i odometrię
 w prostokątnym pokoju z przeszkodami — bez robota i bez ROS-a. SLAM, nawigacja i detektor wymagają robota.
@@ -75,9 +75,17 @@ def _rozpoznaj(robot):
         return "demo"
     if isinstance(robot, int) or str(robot).isdigit():
         if int(robot) not in K.ROBOTY_IP:
-            raise ValueError(f"Nie ma robota nr {robot}. Dostępne: {sorted(K.ROBOTY_IP)} albo podaj adres IP.")
+            raise ValueError(f"Nie ma robota nr {robot}. Dostępne: {sorted(K.ROBOTY_IP)} albo podaj adres IP, "
+                             'np. wybierz_robota("192.168.0.131").')
         return K.ROBOTY_IP[int(robot)]
-    return str(robot).strip()
+    import ipaddress
+    tekst = str(robot).strip()
+    try:
+        ipaddress.IPv4Address(tekst)
+    except ValueError:
+        raise ValueError(f"„{tekst}” to nie jest adres IP. Wpisz cały adres robota w cudzysłowie, "
+                         'np. wybierz_robota("192.168.0.131").') from None
+    return tekst
 
 
 def _ustaw(wybor):
@@ -103,10 +111,18 @@ def _wczytaj_wybor():
 
 
 def wybierz_robota(robot):
-    """Wybiera robota dla WSZYSTKICH notatników tej stacji: numer z naklejki (np. 3), adres IP albo "demo".
+    """Wybiera robota dla WSZYSTKICH notatników tej stacji: adres IP (np. "192.168.0.131"), numer z naklejki
+    (gdy jest w konfiguracja.ROBOTY_IP) albo "demo".
 
     Wybór zostaje zapamiętany. Zmiana robota w trakcie pracy: wybierz_robota(...), potem Kernel → Restart.
+    Niewypełniony szablon z notatnika 00 ("192.168.0.___") zostawia robota wybranego wcześniej na tej stacji
+    (np. przez prowadzącego przed zajęciami); gdy żadnego nie wybrano — prosi o adres.
     """
+    if "_" in str(robot):
+        if K.TRYB_DEMO or K.ROBOT_IP:
+            _info("Używam robota wybranego wcześniej na tej stacji. Inny robot: wpisz jego adres IP zamiast ___.")
+            return
+        raise ValueError('Wpisz adres IP Waszego robota zamiast ___, np. wybierz_robota("192.168.0.131").')
     wybor = _rozpoznaj(robot)
     poprzedni = "demo" if K.TRYB_DEMO else K.ROBOT_IP
     try:
@@ -141,7 +157,7 @@ def _ip_stacji():
 def _srodowisko_ros():
     """Ustawia ROS_MASTER_URI (robot) i ROS_IP (stacja). Zwraca False, gdy robot nie jest wybrany."""
     if not K.ROBOT_IP:
-        print("Najpierw wybierz robota: wybierz_robota(N), gdzie N to numer z naklejki na robocie.")
+        print('Najpierw wybierz robota: wybierz_robota("adres IP robota"), np. wybierz_robota("192.168.0.131").')
         return False
     os.environ["ROS_MASTER_URI"] = f"http://{K.ROBOT_IP}:11311"
     if "ROS_IP" not in os.environ:
@@ -511,7 +527,7 @@ def diagnoza():
 
     if K.TRYB_DEMO:
         return krok("tryb demonstracyjny — robot nie jest potrzebny", True)
-    if not krok(f"wybrany robot: {_nazwa_robota()} ({K.ROBOT_IP})", bool(K.ROBOT_IP), "wybierz_robota(N)"):
+    if not krok(f"wybrany robot: {_nazwa_robota()} ({K.ROBOT_IP})", bool(K.ROBOT_IP), 'wybierz_robota("adres IP")'):
         return
     if not krok("robot osiągalny w sieci (port ssh 22)", port_otwarty(22),
                 "robot wyłączony, inna sieć Wi-Fi albo zły adres IP w ROBOTY_IP"):

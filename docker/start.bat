@@ -1,7 +1,7 @@
 @echo off
 setlocal EnableExtensions
 rem Start srodowiska stacji (Windows, Docker Desktop).  Uzycie: docker\start.bat [--aktualizuj ^| --bez-aktualizacji]
-rem Robota wybiera sie w notatniku: wybierz_robota(N).
+rem Robota wybiera sie w notatniku: wybierz_robota("adres IP robota").
 rem
 rem Materialy: PIERWSZY start danego dnia aktualizuje je do wersji z repozytorium (przez ..\init_stacji.bat
 rem z tym katalogiem): zmiany uczniow z poprzednich zajec ida do "git stash", notatniki sa czyste i aktualne,

@@ -24,11 +24,12 @@ import os
 TRYB_DEMO = os.environ.get("WARSZTAT_DEMO", "0") == "1"
 
 # --------------------------------------------------------------------------------------------
-# Połączenie z robotem. Robota wybiera się W NOTATNIKU: `wybierz_robota(3)` (numer z naklejki na robocie)
-# albo `wybierz_robota("192.168.1.105")` / `wybierz_robota("demo")`. Wybór zapisuje się w PLIK_WYBORU
+# Połączenie z robotem. Robota wybiera się W NOTATNIKU: `wybierz_robota("192.168.0.131")` (adres IP),
+# `wybierz_robota(3)` (numer z naklejki — tylko gdy jest w ROBOTY_IP) albo `wybierz_robota("demo")`. Wybór zapisuje się w PLIK_WYBORU
 # i obowiązuje we wszystkich notatnikach tej stacji, także po restarcie kernela. Kontener startuje bez parametrów.
 # --------------------------------------------------------------------------------------------
 # Adresy IP Jetbotów: numer na naklejce robota -> IP.                             SPRAWDZIĆ
+# PRZYKŁADOWE wartości — mapowanie jeszcze niewypełnione (2026-11-27: roboty są w 192.168.0.x, wybór po IP).
 ROBOTY_IP = {
     1: "192.168.1.101",
     2: "192.168.1.102",

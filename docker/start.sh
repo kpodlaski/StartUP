@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Start środowiska stacji (Linux).  Użycie:  ./docker/start.sh [--aktualizuj | --bez-aktualizacji]
 #                                           (Windows: docker\start.bat)
-# Uruchamia JupyterLab (http://127.0.0.1:8888) w tle. Robota wybiera się w notatniku (`wybierz_robota(N)`,
-# numer z naklejki; albo `wybierz_robota("demo")`), a adres stacji (ROS_IP) notatnik ustala sam przy połączeniu.
+# Uruchamia JupyterLab (http://127.0.0.1:8888) w tle. Robota wybiera się w notatniku (`wybierz_robota("IP robota")`;
+# albo `wybierz_robota("demo")`), a adres stacji (ROS_IP) notatnik ustala sam przy połączeniu.
 #
 # Materiały: PIERWSZY start danego dnia aktualizuje je do wersji z repozytorium (przez ../init_stacji.sh
 # z tym katalogiem): zmiany uczniów z poprzednich zajęć idą do `git stash`, notatniki są czyste i aktualne,

@@ -89,7 +89,7 @@ main() {
     docker compose -f "$compose" up -d --force-recreate || blad "Nie udało się uruchomić kontenera."
     echo
     echo "=== Gotowe. Jupyter: http://127.0.0.1:8888"
-    echo "    Robota wybiera prowadzący w notatniku 00: wybierz_robota(N)"
+    echo "    Robota wybiera się w notatniku 00: wybierz_robota(\"adres IP robota\")"
     command -v xdg-open >/dev/null && (sleep 5; xdg-open http://127.0.0.1:8888 >/dev/null 2>&1) &
     exit 0
 }

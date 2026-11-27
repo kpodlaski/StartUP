@@ -40,7 +40,7 @@ Podział pracy ustalacie sami. Pilnujcie tylko dwóch zasad:
 
 ### Kroki
 
-1. Otwórz `00_start.ipynb`. Uruchom pierwszą komórkę (połączenie z robotem). Ma pojawić się komunikat *„Połączono z robotem”*. **Sprawdź, czy numer w komunikacie, np. `[robot 3]`, zgadza się z naklejką na Waszym robocie.** Jeśli nie, zawołaj prowadzącego.
+1. Otwórz `00_start.ipynb`. W pierwszej komórce wpisz adres IP Waszego robota (poda go prowadzący), np. `wybierz_robota("192.168.0.131")`, i uruchom ją. Ma pojawić się komunikat *„Połączono z robotem”*. **Sprawdź, czy adres w komunikacie, np. `[robot 192.168.0.131]`, to adres Waszego robota.** Jeśli nie, zawołaj prowadzącego.
 2. Uruchom komórkę `status()`. Przy napędzie, LiDAR-ze i kamerze powinien być znak ✔.
 3. W komórce z krótkim przejazdem zmień czas jazdy (`czas = 1.0  # ZMIEŃ TUTAJ`) na `2.0` i uruchom ją. **Pilot** trzyma rękę przy robocie.
 4. **Hamulec awaryjny.** Otwórz notatnik `hamulec.ipynb` w nowej karcie (albo obok notatnika z ćwiczeniem) i uruchom jego jedyną komórkę. Pojawi się duży czerwony przycisk **STOP**. Zostaw ten notatnik otwarty przez cały warsztat. Przycisk zatrzymuje robota od razu, bez względu na to, który notatnik nim jeździ.
