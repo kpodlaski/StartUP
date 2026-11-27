@@ -5,6 +5,8 @@ docker/klucze_ssh/*
 *.tar
 # Wybór robota na danej stacji (jetbot_warsztat.wybierz_robota) — lokalny dla stacji
 notatniki/.wybrany_robot
+# Data ostatniej aktualizacji materiałów na stacji (zapisuje init_stacji, czyta docker/start) — lokalna dla stacji
+.stacja_aktualizacja
 # Kopie map z SLAM ściągnięte z robota (jetbot_warsztat.zapisz_mape) — lokalne dla stacji
 notatniki/mapy/
 # Logi programów uruchamianych na robocie (wyjście ssh, jetbot_warsztat._na_robocie) — lokalne dla stacji

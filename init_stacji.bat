@@ -12,6 +12,10 @@ rem  3. Start kontenera z JupyterLab (stary kontener jest zastepowany) i otwarci
 rem
 rem  Git: jesli nie ma go w Windowsie, skrypt uzywa gita z obrazu alpine/git (przez Dockera).
 rem  Bez internetu: aktualizacja jest pomijana, startuje wersja juz pobrana.
+rem  Lokalne commity niewypchniete do repozytorium (kopia robocza autora) blokuja reset - skrypt ostrzega.
+rem  Po probie aktualizacji zapisuje date w %KATALOG%\.stacja_aktualizacja: docker\start.bat aktualizuje
+rem  materialy tylko przy pierwszym starcie danego dnia (restart w trakcie zajec nie zabiera uczniom pracy).
+rem  Katalog materialow: zmienna WARSZTAT_KATALOG (ustawia ja docker\start.bat), domyslnie ponizej.
 rem  Zapore Windows (porty 11411-11430) ustawia sie osobno, raz - patrz README.
 rem
 rem  Skrypt mozna trzymac gdziekolwiek (pulpit, pendrive). Plik jest tez w repozytorium -
@@ -22,6 +26,7 @@ rem ---- USTAWIENIA ------------------------------------------------------------
 set "REPO_URL=https://github.com/kpodlaski/StartUP.git"
 set "GALAZ=main"
 set "KATALOG=%USERPROFILE%\warsztat_jetbot"
+if defined WARSZTAT_KATALOG set "KATALOG=%WARSZTAT_KATALOG%"
 set "OBRAZ=warsztat-jetbot:noetic"
 rem -------------------------------------------------------------------------------------------
 
@@ -83,6 +88,13 @@ if errorlevel 1 (
   echo [UWAGA] Nie udalo sie pobrac zmian ^(brak internetu?^). Uruchamiam wersje juz pobrana.
   goto docker
 )
+set "LOKALNE=%TEMP%\warsztat_lokalne.txt"
+call :git rev-list origin/%GALAZ%..HEAD > "%LOKALNE%" 2>nul
+for %%A in ("%LOKALNE%") do if %%~zA GTR 0 (
+  echo [UWAGA] Ta kopia ma lokalne commity, ktorych nie ma w repozytorium ^(git log origin/%GALAZ%..HEAD^).
+  echo         Nie aktualizuje, zeby ich nie skasowac. Uruchamiam wersje lokalna.
+  goto docker
+)
 call :git rev-parse HEAD:docker > "%PRZED%" 2>nul
 call :git status --porcelain > "%STAN%"
 for %%A in ("%STAN%") do if %%~zA GTR 0 (
@@ -103,6 +115,7 @@ if errorlevel 1 (
 
 rem ---- obraz i kontener ----
 :docker
+for /f %%d in ('powershell -NoProfile -Command "Get-Date -Format yyyy-MM-dd"') do (>"%KATALOG%\.stacja_aktualizacja" echo %%d)
 docker image inspect %OBRAZ% >nul 2>&1
 if errorlevel 1 set "BUDUJ=1"
 if defined BUDUJ (

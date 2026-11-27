@@ -9,6 +9,10 @@
 #  3. Start kontenera z JupyterLab (stary kontener jest zastępowany).
 #
 #  Git: jeśli go nie ma, używany jest obraz alpine/git. Bez internetu aktualizacja jest pomijana.
+#  Lokalne commity niewypchnięte do repozytorium (kopia robocza autora) blokują reset — skrypt ostrzega i ich nie rusza.
+#  Po próbie aktualizacji zapisuje datę w $KATALOG/.stacja_aktualizacja: docker/start.sh aktualizuje materiały
+#  tylko przy pierwszym starcie danego dnia (restart w trakcie zajęć nie zabiera uczniom pracy).
+#  Katalog materiałów: zmienna WARSZTAT_KATALOG (ustawia ją docker/start.sh), domyślnie ~/warsztat_jetbot.
 #  Cały skrypt jest w funkcji main: bash wczytuje ją w całości, zanim zacznie wykonywać,
 #  więc aktualizacja repozytorium może bezpiecznie podmienić ten plik w trakcie działania.
 # =============================================================================================
@@ -45,7 +49,12 @@ main() {
         echo "Aktualizuję materiały…"
         g config --replace-all core.autocrlf false; g config --replace-all core.fileMode false
         g remote set-url origin "$REPO_URL"
-        if g fetch origin "$GALAZ"; then
+        if ! g fetch origin "$GALAZ"; then
+            echo "[UWAGA] Nie udało się pobrać zmian (brak internetu?). Uruchamiam wersję już pobraną."
+        elif [[ -n "$(g rev-list "origin/$GALAZ..HEAD" 2>/dev/null)" ]]; then
+            echo "[UWAGA] Ta kopia ma lokalne commity, których nie ma w repozytorium (git log origin/$GALAZ..HEAD)."
+            echo "        Nie aktualizuję, żeby ich nie skasować. Uruchamiam wersję lokalną."
+        else
             local przed po
             przed=$(g rev-parse HEAD:docker 2>/dev/null || true)
             if [[ -n "$(g status --porcelain)" ]]; then
@@ -55,8 +64,6 @@ main() {
             g reset --hard "origin/$GALAZ" || blad "Nie udało się ustawić wersji z repozytorium."
             po=$(g rev-parse HEAD:docker 2>/dev/null || true)
             if [[ "$przed" != "$po" ]]; then echo "Katalog docker/ się zmienił — obraz zostanie przebudowany."; buduj=1; fi
-        else
-            echo "[UWAGA] Nie udało się pobrać zmian (brak internetu?). Uruchamiam wersję już pobraną."
         fi
     else
         if [[ -e "$KATALOG" && -n "$(ls -A "$KATALOG" 2>/dev/null)" ]]; then
@@ -69,6 +76,7 @@ main() {
         g config --replace-all core.fileMode false
         buduj=1
     fi
+    date +%F > "$KATALOG/.stacja_aktualizacja"      # próba aktualizacji dziś (patrz docker/start.sh)
 
     local compose="$KATALOG/docker/docker-compose.yml"
     docker image inspect "$OBRAZ" >/dev/null 2>&1 || buduj=1

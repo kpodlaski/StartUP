@@ -71,7 +71,8 @@ Kontener jest ten sam co na Linuksie. Raz na każdej stacji (z uprawnieniami adm
    `New-NetFirewallRule -DisplayName "Warsztat ROS" -Direction Inbound -Protocol TCP -LocalPort 11411-11430 -Action Allow -Profile Any`
    Bez tego notatnik **odbiera** dane z robota (skan, obraz), ale robot **nie reaguje** na polecenia ruchu i nawigacji.
    Jeśli przy pierwszym starcie Windows zapyta o dostęp dla Dockera, zezwolić także dla sieci publicznych.
-4. Start: dwuklik `docker\start.bat` (uruchamia kontener i otwiera http://127.0.0.1:8888).
+4. Start: dwuklik `docker\start.bat` (uruchamia kontener i otwiera http://127.0.0.1:8888). Pierwszy start danego dnia
+   najpierw aktualizuje materiały, patrz niżej „Start na kolejnych warsztatach”.
 
 ## Przygotowanie stacji przed warsztatem: `init_stacji`
 
@@ -89,6 +90,15 @@ Jeden dwuklik na każdej stacji: `init_stacji.bat` (Windows) albo `./init_stacji
 Nie wymaga gita na stacji: jeśli go nie ma, używa obrazu `alpine/git` przez Dockera. Bez internetu pomija aktualizację
 i uruchamia wersję już pobraną. Adres repozytorium (`REPO_URL`), gałąź i katalog są na początku pliku.
 Skrypt można trzymać poza repozytorium (pulpit, pendrive); zapory nie ustawia (punkt 3 wyżej, raz na stację).
+
+### Start na kolejnych warsztatach: `docker/start.sh` / `docker\start.bat`
+
+**Pierwszy start danego dnia** aktualizuje materiały tak jak `init_stacji` (w katalogu, w którym leży `docker/`):
+zmiany uczniów z poprzednich zajęć idą do `git stash`, notatniki są czyste i w aktualnej wersji, obraz jest przebudowywany,
+gdy zmienił się `docker/`. **Kolejne starty tego samego dnia** (np. restart w trakcie zajęć) tylko uruchamiają kontener,
+więc praca uczniów zostaje. Datę ostatniej aktualizacji trzyma plik `.stacja_aktualizacja` (w `.gitignore`).
+Opcje: `--aktualizuj` (wymuś, także w trakcie dnia) i `--bez-aktualizacji`. Kopia z lokalnymi commitami,
+których nie ma w repozytorium (np. robocza kopia autora), nie jest resetowana; skrypt tylko ostrzega.
 
 Szybki test łączności w notatniku: `wybierz_robota(N)`, `uruchom_robota()`, `status()` (odbiór), potem krótki `jedz()` (robot → stacja, czyli zapora).
 
