@@ -107,6 +107,7 @@ TEMAT_PLAN = "/move_base/NavfnROS/plan"        # nav_msgs/Path; przy GlobalPlann
 TEMAT_CEL = "/move_base/current_goal"          # geometry_msgs/PoseStamped
 RAMKA_ROBOTA = "base_footprint"                # ramka TF robota (ta sama co _base_frame w poleceniu "slam")
 AKCJA_NAWIGACJI = "move_base"
+TEMAT_HAMULEC = "/warsztat/hamulec"            # std_msgs/Empty — stop() z jednego notatnika zatrzymuje wszystkie
 
 # Kąt (w stopniach) w ramce LiDAR-u, który odpowiada kierunkowi „na wprost robota”.
 # Na części Jetbotów LiDAR jest zamontowany obrócony o 180°.

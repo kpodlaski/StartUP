@@ -273,6 +273,7 @@ def polacz():
     _rospy = rospy
     _wycisz_puste_polaczenia()
     _wydawca_predkosci = rospy.Publisher(K.TEMAT_PREDKOSC, Twist, queue_size=1)
+    _przygotuj_hamulec()
     _info(f"Połączono z robotem {K.ROBOT_IP}.")
     return True
 
@@ -761,8 +762,106 @@ def porownaj_kompresje(img, jakosci=(95, 50, 10), wycinek=None):
 # =============================================================================================
 # Ruch i odometria
 # =============================================================================================
+class Hamulec(Exception):
+    """Ruch przerwany hamulcem awaryjnym — stop() w tym albo innym notatniku."""
+
+
+# Hamulec awaryjny. stop() w DOWOLNYM notatniku tej stacji ustawia go we wszystkich notatnikach
+# (temat ROS K.TEMAT_HAMULEC). Dopóki jest zaciągnięty, każde polecenie jazdy (prędkość ≠ 0) kończy się
+# wyjątkiem Hamulec, więc pętle ruchu (jedz, obroc, przejazd_po_kwadracie, szukanie obiektu…) przerywają się
+# same, a panele sterowania stają. Zwalnia go dopiero NOWE polecenie ruchu wydane przez użytkownika
+# (nowa komórka z jedz()/obroc()/…, kliknięcie strzałki w panelu).
+_hamulec = threading.Event()
+_wydawca_hamulca = None
+_wydawca_anulowania = None      # /move_base/cancel — anuluje cele nawigacji (także te z innych notatników)
+
+
+def _przygotuj_hamulec():
+    """Wywoływane w polacz(): nadawca i odbiorca hamulca oraz nadawca anulowania nawigacji."""
+    global _wydawca_hamulca, _wydawca_anulowania
+    from std_msgs.msg import Empty
+    _wydawca_hamulca = _rospy.Publisher(K.TEMAT_HAMULEC, Empty, queue_size=10)
+    _rospy.Subscriber(K.TEMAT_HAMULEC, Empty, lambda _m: _zaciagnij_hamulec(), queue_size=10)
+    try:
+        from actionlib_msgs.msg import GoalID
+        _wydawca_anulowania = _rospy.Publisher(f"/{K.AKCJA_NAWIGACJI.strip('/')}/cancel", GoalID, queue_size=1)
+    except ImportError:
+        _wydawca_anulowania = None
+
+
+def _zaciagnij_hamulec():
+    """Zaciąga hamulec w TYM notatniku: zeruje panele sterowania, przerywa pętle ruchu."""
+    _hamulec.set()
+    for stan in list(_panele):
+        stan["v"] = stan["w"] = 0.0
+        if stan.get("info") is not None:
+            stan["info"].value = "STOP — hamulec awaryjny"
+
+
+def _czekaj_na_odbiorcow(wydawca, temat, limit_s=1.5):
+    """Świeżo utworzony nadawca ROS potrzebuje chwili, zanim odbiorcy się z nim połączą — wcześniej
+    wysłane wiadomości przepadają. Czeka, aż połączą się wszyscy odbiorcy tematu znani masterowi ROS."""
+    try:
+        import rosgraph
+        _, odbiorcy, _ = rosgraph.Master(_rospy.get_name()).getSystemState()
+        oczekiwani = sum(len(w) for t, w in odbiorcy if t == temat)
+    except Exception:
+        oczekiwani = 1
+    t0 = time.time()
+    while wydawca.get_num_connections() < oczekiwani and time.time() - t0 < limit_s:
+        time.sleep(0.05)
+
+
+def _rozglos_hamulec():
+    """Hamulec do wszystkich notatników stacji + anulowanie celów nawigacji (move_base)."""
+    from std_msgs.msg import Empty
+    if _wydawca_anulowania is not None:
+        from actionlib_msgs.msg import GoalID
+        _czekaj_na_odbiorcow(_wydawca_anulowania, _wydawca_anulowania.resolved_name, 0.5)
+        _wydawca_anulowania.publish(GoalID())          # puste id = anuluj wszystkie cele
+    _czekaj_na_odbiorcow(_wydawca_hamulca, _wydawca_hamulca.resolved_name)
+    for _ in range(3):
+        _wydawca_hamulca.publish(Empty())
+        time.sleep(0.05)
+
+
+_glebokosc_ruchu = 0
+
+
+def _polecenie_ruchu(f):
+    """Dekorator funkcji ruchu wywoływanych przez użytkownika.
+
+    Najbardziej zewnętrzne wywołanie zwalnia hamulec (nowe polecenie = świadoma decyzja) i zamienia
+    przerwanie (hamulec albo ■ Interrupt w Jupyterze) na krótki komunikat zamiast długiego błędu.
+    Wywołania zagnieżdżone (np. obroc() wewnątrz rozejrzyj_sie()) tylko przekazują przerwanie wyżej.
+    """
+    import functools
+
+    @functools.wraps(f)
+    def opakowanie(*args, **kwargs):
+        global _glebokosc_ruchu
+        zewnetrzne = _glebokosc_ruchu == 0
+        if zewnetrzne:
+            _hamulec.clear()
+        _glebokosc_ruchu += 1
+        try:
+            return f(*args, **kwargs)
+        except (Hamulec, KeyboardInterrupt) as e:
+            if not zewnetrzne:
+                raise
+            _stoj()
+            _info("Przerwano HAMULCEM AWARYJNYM — robot stoi." if isinstance(e, Hamulec)
+                  else "Przerwano (Interrupt) — robot stoi.")
+            return None
+        finally:
+            _glebokosc_ruchu -= 1
+    return opakowanie
+
+
 def _wyslij_predkosc(v, w):
     v, w = _ogranicz(v, K.MAKS_PREDKOSC_LINIOWA), _ogranicz(w, K.MAKS_PREDKOSC_KATOWA)
+    if (v or w) and _hamulec.is_set():
+        raise Hamulec()
     if K.TRYB_DEMO:
         return v, w
     from geometry_msgs.msg import Twist
@@ -799,14 +898,35 @@ _naped_ostrzezenie = False
 
 
 def stop():
-    """Natychmiast zatrzymuje robota."""
-    if not K.TRYB_DEMO:
-        polacz()
-        for _ in range(3):
-            _wyslij_predkosc(0, 0)
-            time.sleep(0.05)
+    """HAMULEC AWARYJNY: natychmiast zatrzymuje robota, z KAŻDEGO notatnika.
+
+    Zatrzymuje też to, co steruje robotem z innych notatników tej stacji: panele sterowania,
+    trwające jedz()/obroc()/przejazdy i szukanie obiektu oraz nawigację (move_base).
+    Uwaga: gdy w TYM notatniku wciąż trwa komórka ([*]), komórka stop() czeka w kolejce —
+    wtedy kliknij ■ (Interrupt) albo uruchom stop() w innym notatniku.
+    """
+    _zaciagnij_hamulec()
+    if K.TRYB_DEMO:
+        _info("STOP — robot zatrzymany.")
+        return
+    if not polacz():
+        return
+    _stoj()                      # najpierw szybko: zera od nas
+    _rozglos_hamulec()           # potem: inne notatniki i nawigacja
+    _stoj()                      # i jeszcze raz zera, gdyby ktoś zdążył coś wysłać w międzyczasie
+    _info("STOP — robot zatrzymany (hamulec zadziałał we wszystkich notatnikach).")
 
 
+def _stoj():
+    """Zwykłe zatrzymanie na końcu ruchu (bez hamulca dla innych notatników)."""
+    if K.TRYB_DEMO or _wydawca_predkosci is None:
+        return
+    for _ in range(3):
+        _wyslij_predkosc(0, 0)
+        time.sleep(0.05)
+
+
+@_polecenie_ruchu
 def jedz(predkosc=0.1, obrot=0.0, czas=1.0):
     """Jedzie z prędkością [m/s] i obrotem [rad/s] przez `czas` sekund, potem staje."""
     polacz()
@@ -819,7 +939,7 @@ def jedz(predkosc=0.1, obrot=0.0, czas=1.0):
             else:
                 time.sleep(dt)
     finally:
-        stop()
+        _stoj()
 
 
 def pozycja_odometrii():
@@ -839,6 +959,7 @@ def _roznica_katow(a, b):
     return (a - b + 180) % 360 - 180
 
 
+@_polecenie_ruchu
 def jedz_prosto(metry=1.0, predkosc=0.15, trasa=None):
     """Jedzie prosto, aż odometria pokaże przejechane `metry`."""
     polacz()
@@ -858,9 +979,10 @@ def jedz_prosto(metry=1.0, predkosc=0.15, trasa=None):
             else:
                 time.sleep(dt)
     finally:
-        stop()
+        _stoj()
 
 
+@_polecenie_ruchu
 def obroc(stopnie=90, predkosc_obrotu=0.8, trasa=None):
     """Obraca w miejscu o `stopnie` (dodatnie = w lewo), aż odometria pokaże zadany kąt."""
     polacz()
@@ -880,9 +1002,10 @@ def obroc(stopnie=90, predkosc_obrotu=0.8, trasa=None):
             else:
                 time.sleep(dt)
     finally:
-        stop()
+        _stoj()
 
 
+@_polecenie_ruchu
 def przejazd_po_kwadracie(bok=1.0, predkosc=0.15, okrazenia=1):
     """Przejazd po kwadracie wyłącznie na podstawie odometrii. Zwraca trasę [(x, y), …] wg odometrii."""
     trasa = [pozycja_odometrii()[:2]]
@@ -934,7 +1057,7 @@ def koniec():
         return
     if _rospy is not None:
         time.sleep(0.3)
-        stop()
+        _stoj()
         _rospy.signal_shutdown("koniec notatnika")
         _rospy = None
     _zakonczony = True
@@ -949,14 +1072,17 @@ def panel_sterowania(predkosc=0.15, predkosc_obrotu=1.0, podglad=False):
     import ipywidgets as W
     from IPython.display import display
     polacz()
-    stan = {"v": 0.0, "w": 0.0, "dziala": True}
+    stan = {"v": 0.0, "w": 0.0, "dziala": True, "info": None}
     _panele.append(stan)
     s_v = W.FloatSlider(value=predkosc, min=0.05, max=K.MAKS_PREDKOSC_LINIOWA, step=0.05, description="prędkość")
     s_w = W.FloatSlider(value=predkosc_obrotu, min=0.2, max=K.MAKS_PREDKOSC_KATOWA, step=0.1, description="obrót")
     info = W.Label("STOP")
+    stan["info"] = info
 
     def ustaw(v, w, opis):
         def f(_):
+            if v or w:
+                _hamulec.clear()          # kliknięcie strzałki = świadome nowe polecenie ruchu
             stan["v"], stan["w"] = v * s_v.value, w * s_w.value
             info.value = opis
         return f
@@ -988,18 +1114,22 @@ def panel_sterowania(predkosc=0.15, predkosc_obrotu=1.0, podglad=False):
         jechal = False
         while stan["dziala"]:
             if stan["v"] or stan["w"]:
-                v, w = _wyslij_predkosc(stan["v"], stan["w"])
-                jechal = True
+                try:
+                    v, w = _wyslij_predkosc(stan["v"], stan["w"])
+                    jechal = True
+                except Hamulec:
+                    _zaciagnij_hamulec()
+                    continue
             else:
                 v = w = 0.0
                 if jechal:
-                    stop()
+                    _stoj()
                     jechal = False
             if K.TRYB_DEMO:
                 _sym.krok(v, w, 0.1)
             time.sleep(0.1)
         if jechal:
-            stop()
+            _stoj()
         if stan in _panele:
             _panele.remove(stan)
     threading.Thread(target=petla, daemon=True).start()
@@ -1344,6 +1474,7 @@ _STANY = {0: "oczekuje", 1: "w drodze", 2: "anulowano", 3: "DOTARŁ DO CELU", 4:
           5: "odrzucono cel", 6: "anulowanie…", 7: "anulowanie…", 8: "anulowano", 9: "cel utracony"}
 
 
+@_polecenie_ruchu
 def jedz_do(x, y, kat=0.0, limit_s=120, podglad=True):
     """Wysyła robota do punktu (x, y) na mapie i czeka na wynik. Zwraca True, gdy dotarł.
 
@@ -1362,6 +1493,11 @@ def jedz_do(x, y, kat=0.0, limit_s=120, podglad=True):
     _info(f"Cel: x={x}, y={y}, kąt={kat}°. Jadę…")
     try:
         dojechal_w_limicie = k.wait_for_result(_rospy.Duration(limit_s))
+        if _hamulec.is_set():
+            raise Hamulec()
+    except BaseException:
+        k.cancel_goal()                    # hamulec / Interrupt — nawigacja nie może jechać dalej sama
+        raise
     finally:
         if widok:
             widok.zatrzymaj()
@@ -1378,7 +1514,7 @@ def anuluj():
     """Anuluje bieżący cel nawigacji (robot staje)."""
     if _klient_nawigacji is not None:
         _klient_nawigacji.cancel_all_goals()
-    stop()
+    _stoj()
 
 
 def ustaw_parametry_nawigacji(maks_predkosc=None, odleglosc_bezpieczenstwa=None):
@@ -1419,6 +1555,7 @@ def _swieze_zdjecie(pauza_s=0.4):
     return zdjecie()
 
 
+@_polecenie_ruchu
 def rozejrzyj_sie(krok=30, prog=0.3, rozdzielczosc=640, wielkosc="maly", pokazuj=True):
     """Obraca się co `krok` stopni, robi zdjęcie i szuka obiektu (słowa: detektor.ustaw_slowa).
 
@@ -1445,6 +1582,7 @@ def rozejrzyj_sie(krok=30, prog=0.3, rozdzielczosc=640, wielkosc="maly", pokazuj
     return None
 
 
+@_polecenie_ruchu
 def podjedz_do_obiektu(prog=0.3, dol_stop=0.90, predkosc=0.10, krok_jazdy_s=0.8, rozdzielczosc=640,
                        wielkosc="maly", limit_s=120, min_odleglosc_lidar=0.15):
     """Podjeżdża do widocznego obiektu, poprawiając kierunek po każdym kroku.
@@ -1487,9 +1625,10 @@ def podjedz_do_obiektu(prog=0.3, dol_stop=0.90, predkosc=0.10, krok_jazdy_s=0.8,
         _info(f"Przekroczono limit {limit_s} s.")
         return False
     finally:
-        stop()
+        _stoj()
 
 
+@_polecenie_ruchu
 def szukaj_obiektu(punkty, rozgladaj_na_starcie=True, krok=30, prog=0.3, rozdzielczosc=640, wielkosc="maly",
                    dol_stop=0.90):
     """Patrol: rozgląda się na miejscu, potem jedzie po kolei do punktów mapy [(x, y), …] i tam się rozgląda.

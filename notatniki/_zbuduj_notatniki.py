@@ -31,7 +31,8 @@ Zmieniaj tylko wartości w liniach oznaczonych `# ZMIEŃ TUTAJ`."""),
 ("md", "**Krok 3.** Krótki przejazd do przodu. Zmień czas na `2.0` i uruchom ponownie. **Pilot trzyma rękę przy robocie!**"),
 ("kod", """czas = 1.0          # ZMIEŃ TUTAJ  (sekundy)
 jedz(predkosc=0.1, obrot=0.0, czas=czas)"""),
-("md", "**Krok 4. HAMULEC AWARYJNY**: ta komórka działa w każdym notatniku."),
+("md", "**Krok 4. HAMULEC AWARYJNY**: `stop()` zatrzymuje robota z każdego notatnika, także gdy jeździ nim inny notatnik "
+ "(panel, jazda, nawigacja). Jeśli w TYM notatniku wciąż trwa komórka (`[*]`), kliknij ■ (*Interrupt*) albo uruchom `stop()` w innym notatniku."),
 ("kod", "stop()"),
 ],
 # ------------------------------------------------------------------------------------------

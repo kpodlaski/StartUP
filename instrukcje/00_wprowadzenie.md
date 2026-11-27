@@ -43,6 +43,6 @@ Podział pracy ustalacie sami. Pilnujcie tylko dwóch zasad:
 1. Otwórz `00_start.ipynb`. Uruchom pierwszą komórkę (połączenie z robotem). Ma pojawić się komunikat *„Połączono z robotem”*. **Sprawdź, czy numer w komunikacie, np. `[robot 3]`, zgadza się z naklejką na Waszym robocie.** Jeśli nie, zawołaj prowadzącego.
 2. Uruchom komórkę `status()`. Przy napędzie, LiDAR-ze i kamerze powinien być znak ✔.
 3. W komórce z krótkim przejazdem zmień czas jazdy (`czas = 1.0  # ZMIEŃ TUTAJ`) na `2.0` i uruchom ją. **Pilot** trzyma rękę przy robocie.
-4. Uruchom komórkę z `stop()`. Zapamiętaj ją, bo to **hamulec awaryjny**, który działa w każdym notatniku.
+4. Uruchom komórkę z `stop()`. Zapamiętaj ją, bo to **hamulec awaryjny**: zatrzymuje robota z każdego notatnika, także gdy jeździ nim inny notatnik. Gdy w tym samym notatniku wciąż trwa komórka (`[*]`), komórka `stop()` czeka w kolejce. Wtedy kliknij ■ (*Interrupt*) na pasku notatnika.
 
 > ⚠️ **Bezpieczeństwo.** Robot jest mały, ale potrafi spaść ze stołu albo wjechać pod nogi. Gdy robot jedzie, pilot jest zawsze przy torze. W razie problemu: komórka `stop()` albo podnieś robota.
