@@ -44,6 +44,10 @@ ROBOTY_IP = {
 PORTY_ROS = range(11411, 11431)        # 11411–11430; ten sam zakres w docker-compose.yml i w zaporze
 # Plik z wyborem robota (IP albo „demo”) leży w katalogu notatników, czyli na dysku stacji (wolumen Dockera),
 # więc przeżywa odtworzenie kontenera i restart komputera. Każda stacja ma własną kopię katalogu warsztatu.
+# Plik-flaga hamulca awaryjnego: stop() w dowolnym notatniku zmienia jego czas modyfikacji, a pętle ruchu
+# we WSZYSTKICH notatnikach to widzą. Wszystkie kernele działają w jednym kontenerze, więc wspólny /tmp
+# wystarcza (temat ROS nie działał: notatniki nie mogą łączyć się ze sobą przez adres hosta — NAT Dockera).
+PLIK_HAMULCA = "/tmp/warsztat_hamulec"
 PLIK_WYBORU = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".wybrany_robot")
 ROBOT_IP = None                        # ustawiane przez jetbot_warsztat.wybierz_robota() / PLIK_WYBORU
 ROBOT_UZYTKOWNIK = "jetbot"            # login ssh na Jetbocie                                  SPRAWDZIĆ
@@ -107,7 +111,6 @@ TEMAT_PLAN = "/move_base/NavfnROS/plan"        # nav_msgs/Path; przy GlobalPlann
 TEMAT_CEL = "/move_base/current_goal"          # geometry_msgs/PoseStamped
 RAMKA_ROBOTA = "base_footprint"                # ramka TF robota (ta sama co _base_frame w poleceniu "slam")
 AKCJA_NAWIGACJI = "move_base"
-TEMAT_HAMULEC = "/warsztat/hamulec"            # std_msgs/Empty — stop() z jednego notatnika zatrzymuje wszystkie
 
 # Kąt (w stopniach) w ramce LiDAR-u, który odpowiada kierunkowi „na wprost robota”.
 # Na części Jetbotów LiDAR jest zamontowany obrócony o 180°.

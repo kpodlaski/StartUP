@@ -273,7 +273,7 @@ def polacz():
     _rospy = rospy
     _wycisz_puste_polaczenia()
     _wydawca_predkosci = rospy.Publisher(K.TEMAT_PREDKOSC, Twist, queue_size=1)
-    _przygotuj_hamulec()
+    _przygotuj_anulowanie()
     _info(f"Połączono z robotem {K.ROBOT_IP}.")
     return True
 
@@ -767,21 +767,53 @@ class Hamulec(Exception):
 
 
 # Hamulec awaryjny. stop() w DOWOLNYM notatniku tej stacji ustawia go we wszystkich notatnikach
-# (temat ROS K.TEMAT_HAMULEC). Dopóki jest zaciągnięty, każde polecenie jazdy (prędkość ≠ 0) kończy się
+# (plik-flaga K.PLIK_HAMULCA: zmiana czasu modyfikacji = hamuj; sprawdzany przy każdym poleceniu jazdy).
+# Dopóki jest zaciągnięty, każde polecenie jazdy (prędkość ≠ 0) kończy się
 # wyjątkiem Hamulec, więc pętle ruchu (jedz, obroc, przejazd_po_kwadracie, szukanie obiektu…) przerywają się
 # same, a panele sterowania stają. Zwalnia go dopiero NOWE polecenie ruchu wydane przez użytkownika
 # (nowa komórka z jedz()/obroc()/…, kliknięcie strzałki w panelu).
 _hamulec = threading.Event()
-_wydawca_hamulca = None
-_wydawca_anulowania = None      # /move_base/cancel — anuluje cele nawigacji (także te z innych notatników)
+_wydawca_anulowania = None      # /move_base/cancel — anuluje cele nawigacji (move_base działa na robocie)
 
 
-def _przygotuj_hamulec():
-    """Wywoływane w polacz(): nadawca i odbiorca hamulca oraz nadawca anulowania nawigacji."""
-    global _wydawca_hamulca, _wydawca_anulowania
-    from std_msgs.msg import Empty
-    _wydawca_hamulca = _rospy.Publisher(K.TEMAT_HAMULEC, Empty, queue_size=10)
-    _rospy.Subscriber(K.TEMAT_HAMULEC, Empty, lambda _m: _zaciagnij_hamulec(), queue_size=10)
+def _czas_pliku_hamulca():
+    try:
+        return os.stat(K.PLIK_HAMULCA).st_mtime_ns
+    except OSError:
+        return 0
+
+
+_hamulec_widziany = _czas_pliku_hamulca()     # hamulce sprzed startu kernela nie obowiązują
+
+
+def _sprawdz_plik_hamulca():
+    """Czy od ostatniego sprawdzenia ktoś (dowolny notatnik) wcisnął stop()? Jeśli tak — hamulec tutaj."""
+    global _hamulec_widziany
+    t = _czas_pliku_hamulca()
+    if t != _hamulec_widziany:
+        _hamulec_widziany = t
+        _zaciagnij_hamulec()
+
+
+def _zwolnij_hamulec():
+    """Nowe polecenie ruchu od użytkownika: hamulce wciśnięte WCZEŚNIEJ już nie obowiązują."""
+    global _hamulec_widziany
+    _hamulec_widziany = _czas_pliku_hamulca()
+    _hamulec.clear()
+
+
+def _wcisnij_hamulec_wszedzie():
+    """Zmienia czas modyfikacji pliku-flagi — zobaczą to wszystkie notatniki tej stacji."""
+    try:
+        with open(K.PLIK_HAMULCA, "w") as f:
+            f.write(f"{time.time()}\n")
+    except OSError as e:
+        _info(f"Nie mogę zapisać {K.PLIK_HAMULCA} ({e}) — hamulec zadziała tylko w tym notatniku.")
+
+
+def _przygotuj_anulowanie():
+    """Wywoływane w polacz(): nadawca anulowania celów nawigacji."""
+    global _wydawca_anulowania
     try:
         from actionlib_msgs.msg import GoalID
         _wydawca_anulowania = _rospy.Publisher(f"/{K.AKCJA_NAWIGACJI.strip('/')}/cancel", GoalID, queue_size=1)
@@ -812,17 +844,13 @@ def _czekaj_na_odbiorcow(wydawca, temat, limit_s=1.5):
         time.sleep(0.05)
 
 
-def _rozglos_hamulec():
-    """Hamulec do wszystkich notatników stacji + anulowanie celów nawigacji (move_base)."""
-    from std_msgs.msg import Empty
-    if _wydawca_anulowania is not None:
-        from actionlib_msgs.msg import GoalID
-        _czekaj_na_odbiorcow(_wydawca_anulowania, _wydawca_anulowania.resolved_name, 0.5)
-        _wydawca_anulowania.publish(GoalID())          # puste id = anuluj wszystkie cele
-    _czekaj_na_odbiorcow(_wydawca_hamulca, _wydawca_hamulca.resolved_name)
-    for _ in range(3):
-        _wydawca_hamulca.publish(Empty())
-        time.sleep(0.05)
+def _anuluj_nawigacje():
+    """Anuluje cele move_base (także wysłane z innych notatników). Odbiorca jest na robocie."""
+    if _wydawca_anulowania is None:
+        return
+    from actionlib_msgs.msg import GoalID
+    _czekaj_na_odbiorcow(_wydawca_anulowania, _wydawca_anulowania.resolved_name, 0.5)
+    _wydawca_anulowania.publish(GoalID())          # puste id = anuluj wszystkie cele
 
 
 _glebokosc_ruchu = 0
@@ -842,7 +870,7 @@ def _polecenie_ruchu(f):
         global _glebokosc_ruchu
         zewnetrzne = _glebokosc_ruchu == 0
         if zewnetrzne:
-            _hamulec.clear()
+            _zwolnij_hamulec()
         _glebokosc_ruchu += 1
         try:
             return f(*args, **kwargs)
@@ -860,8 +888,10 @@ def _polecenie_ruchu(f):
 
 def _wyslij_predkosc(v, w):
     v, w = _ogranicz(v, K.MAKS_PREDKOSC_LINIOWA), _ogranicz(w, K.MAKS_PREDKOSC_KATOWA)
-    if (v or w) and _hamulec.is_set():
-        raise Hamulec()
+    if v or w:
+        _sprawdz_plik_hamulca()
+        if _hamulec.is_set():
+            raise Hamulec()
     if K.TRYB_DEMO:
         return v, w
     from geometry_msgs.msg import Twist
@@ -905,15 +935,17 @@ def stop():
     Uwaga: gdy w TYM notatniku wciąż trwa komórka ([*]), komórka stop() czeka w kolejce —
     wtedy kliknij ■ (Interrupt) albo uruchom stop() w innym notatniku.
     """
+    _wcisnij_hamulec_wszedzie()  # inne notatniki przerwą swoje pętle przy najbliższym poleceniu jazdy (≤ 0,1 s)
     _zaciagnij_hamulec()
     if K.TRYB_DEMO:
         _info("STOP — robot zatrzymany.")
         return
     if not polacz():
         return
-    _stoj()                      # najpierw szybko: zera od nas
-    _rozglos_hamulec()           # potem: inne notatniki i nawigacja
-    _stoj()                      # i jeszcze raz zera, gdyby ktoś zdążył coś wysłać w międzyczasie
+    _stoj()                      # zera na /cmd_vel od nas
+    _anuluj_nawigacje()
+    time.sleep(0.15)             # pętle w innych notatnikach zdążą zobaczyć hamulec i przestać nadawać…
+    _stoj()                      # …i jeszcze raz zera, gdyby któraś zdążyła coś wysłać w międzyczasie
     _info("STOP — robot zatrzymany (hamulec zadziałał we wszystkich notatnikach).")
 
 
@@ -1082,7 +1114,7 @@ def panel_sterowania(predkosc=0.15, predkosc_obrotu=1.0, podglad=False):
     def ustaw(v, w, opis):
         def f(_):
             if v or w:
-                _hamulec.clear()          # kliknięcie strzałki = świadome nowe polecenie ruchu
+                _zwolnij_hamulec()        # kliknięcie strzałki = świadome nowe polecenie ruchu
             stan["v"], stan["w"] = v * s_v.value, w * s_w.value
             info.value = opis
         return f
@@ -1143,10 +1175,10 @@ def przycisk_hamulca():
     """Duży przycisk STOP do osobnego notatnika hamulec.ipynb, otwartego obok przez cały warsztat.
 
     Komórka stop() w notatniku, w którym właśnie trwa jazda, czeka w kolejce, aż jazda się skończy.
-    Kernel notatnika-hamulca jest zawsze wolny, więc kliknięcie działa od razu, a stop() rozgłasza
-    hamulec do wszystkich notatników stacji (jazda, panele, nawigacja).
+    Kernel notatnika-hamulca jest zawsze wolny, więc kliknięcie działa od razu, a stop() hamuje
+    wszystkie notatniki stacji (plik-flaga; jazda, panele) i anuluje nawigację.
     Połączenie z ROS zestawiamy od razu po uruchomieniu komórki, a nie dopiero przy kliknięciu:
-    świeżo utworzony węzeł potrzebuje ok. 1 s, zanim robot i inne notatniki się z nim połączą.
+    świeżo utworzony węzeł potrzebuje ok. 1 s, zanim robot się z nim połączy (zera na /cmd_vel).
     Jeśli robot nie jest jeszcze wybrany albo uruchomiony, łączymy się przy kliknięciu przycisku
     „Połącz ponownie” albo przy pierwszym kliknięciu STOP.
     """
@@ -1165,8 +1197,7 @@ def przycisk_hamulca():
 
     def lacz():
         if K.TRYB_DEMO:
-            stan.value = ("<b>Tryb demonstracyjny</b>: przycisk zatrzymuje tylko symulację w TYM notatniku. "
-                          "W innych notatnikach użyj ■ (Interrupt).")
+            stan.value = "<b>Tryb demonstracyjny</b>: przycisk zatrzymuje symulację we wszystkich notatnikach."
             return True
         if _rospy is None:
             _wczytaj_wybor()        # robot mógł zostać wybrany w innym notatniku już po otwarciu tego
@@ -1549,6 +1580,7 @@ def jedz_do(x, y, kat=0.0, limit_s=120, podglad=True):
     _info(f"Cel: x={x}, y={y}, kąt={kat}°. Jadę…")
     try:
         dojechal_w_limicie = k.wait_for_result(_rospy.Duration(limit_s))
+        _sprawdz_plik_hamulca()
         if _hamulec.is_set():
             raise Hamulec()
     except BaseException:
