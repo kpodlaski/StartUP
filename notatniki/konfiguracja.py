@@ -24,7 +24,7 @@ import os
 TRYB_DEMO = os.environ.get("WARSZTAT_DEMO", "0") == "1"
 
 # --------------------------------------------------------------------------------------------
-# Połączenie z robotem. Robota wybiera się W NOTATNIKU: `wybierz_robota("10.15.66.39")` (adres IP),
+# Połączenie z robotem. Robota wybiera się W NOTATNIKU: `wybierz_robota("10.15.x.x")` (adres IP robota),
 # `wybierz_robota(3)` (numer z naklejki — tylko gdy jest w ROBOTY_IP) albo `wybierz_robota("demo")`. Wybór zapisuje się w PLIK_WYBORU
 # i obowiązuje we wszystkich notatnikach tej stacji, także po restarcie kernela. Kontener startuje bez parametrów.
 # --------------------------------------------------------------------------------------------

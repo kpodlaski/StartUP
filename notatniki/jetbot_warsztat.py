@@ -76,15 +76,15 @@ def _rozpoznaj(robot):
     if isinstance(robot, int) or str(robot).isdigit():
         if int(robot) not in K.ROBOTY_IP:
             raise ValueError(f"Nie ma robota nr {robot}. Dostępne: {sorted(K.ROBOTY_IP)} albo podaj adres IP, "
-                             'np. wybierz_robota("10.15.66.39").')
+                             'np. wybierz_robota("10.15.___.___") z cyframi zamiast ___.')
         return K.ROBOTY_IP[int(robot)]
     import ipaddress
     tekst = str(robot).strip()
     try:
         ipaddress.IPv4Address(tekst)
     except ValueError:
-        raise ValueError(f"„{tekst}” to nie jest adres IP. Wpisz cały adres robota w cudzysłowie, "
-                         'np. wybierz_robota("10.15.66.39").') from None
+        raise ValueError(f"„{tekst}” to nie jest adres IP. Wpisz cały adres robota w cudzysłowie: cztery liczby "
+                         'rozdzielone kropkami, w labie zaczyna się od 10.15.') from None
     return tekst
 
 
@@ -111,7 +111,7 @@ def _wczytaj_wybor():
 
 
 def wybierz_robota(robot):
-    """Wybiera robota dla WSZYSTKICH notatników tej stacji: adres IP (np. "10.15.66.39"), numer z naklejki
+    """Wybiera robota dla WSZYSTKICH notatników tej stacji: adres IP (w labie 10.15.x.x), numer z naklejki
     (gdy jest w konfiguracja.ROBOTY_IP) albo "demo".
 
     Wybór zostaje zapamiętany. Zmiana robota w trakcie pracy: wybierz_robota(...), potem Kernel → Restart.
@@ -122,7 +122,7 @@ def wybierz_robota(robot):
         if K.TRYB_DEMO or K.ROBOT_IP:
             _info("Używam robota wybranego wcześniej na tej stacji. Inny robot: wpisz jego adres IP zamiast ___.")
             return
-        raise ValueError('Wpisz adres IP Waszego robota zamiast ___, np. wybierz_robota("10.15.66.39").')
+        raise ValueError("Wpisz w miejsce ___ cyfry z adresu IP Waszego robota (poda go prowadzący).")
     wybor = _rozpoznaj(robot)
     poprzedni = "demo" if K.TRYB_DEMO else K.ROBOT_IP
     try:
@@ -157,7 +157,7 @@ def _ip_stacji():
 def _srodowisko_ros():
     """Ustawia ROS_MASTER_URI (robot) i ROS_IP (stacja). Zwraca False, gdy robot nie jest wybrany."""
     if not K.ROBOT_IP:
-        print('Najpierw wybierz robota: wybierz_robota("adres IP robota"), np. wybierz_robota("10.15.66.39").')
+        print('Najpierw wybierz robota: wybierz_robota("adres IP robota") — adres poda prowadzący.')
         return False
     os.environ["ROS_MASTER_URI"] = f"http://{K.ROBOT_IP}:11311"
     if "ROS_IP" not in os.environ:
