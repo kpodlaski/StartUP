@@ -147,6 +147,11 @@ DR_INFLACJA = ["/move_base/global_costmap/inflation_layer", "/move_base/local_co
 # --------------------------------------------------------------------------------------------
 MAKS_PREDKOSC_LINIOWA = 0.30    # m/s — twardy limit w funkcjach ruchu
 MAKS_PREDKOSC_KATOWA = 2.0      # rad/s
+# Nawigacja (move_base + TEB) NIE przechodzi przez limity powyżej — prędkość ustala planer z pliku parametrów
+# na robocie (test 2026-11-27: ok. 0,4 m/s średnio, za szybko). uruchom_nawigacje() zaraz po starcie ustawia
+# przez dynamic_reconfigure te wartości; uczniowie zmieniają je w ustaw_parametry_nawigacji() (do MAKS_PREDKOSC_*).
+NAWIGACJA_PREDKOSC = 0.15       # m/s — do przodu (do tyłu: połowa)
+NAWIGACJA_OBROT = 1.0           # rad/s
 
 # --------------------------------------------------------------------------------------------
 # Detektor — działa na PROCESORZE stacji (słabe GPU), w tym samym procesie co notatnik.

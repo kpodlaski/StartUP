@@ -408,6 +408,25 @@ def _czekaj_na_dane(temat, limit_s=60):
     return False
 
 
+def _wydawcy(temat):
+    """Nazwy węzłów publikujących `temat` (wg mastera ROS); pusta lista, gdy brak albo błąd."""
+    try:
+        import rosgraph
+        wydawcy, _, _ = rosgraph.Master(_rospy.get_name()).getSystemState()
+        return next((w for t, w in wydawcy if t == temat), [])
+    except Exception:
+        return []
+
+
+def _czekaj_az(warunek, limit_s):
+    t0 = time.time()
+    while time.time() - t0 < limit_s:
+        if warunek():
+            return True
+        time.sleep(0.5)
+    return False
+
+
 def _czekaj_na_temat(temat, limit_s=30):
     t0 = time.time()
     while time.time() - t0 < limit_s:
@@ -1528,15 +1547,21 @@ def uruchom_nawigacje(mapa):
         return False
     zatrzymaj_slam(cicho=True)
     zatrzymaj_nawigacje(cicho=True)
+    # SLAM (gmapping) też publikuje /map i map→odom — przy działającym SLAM-ie AMCL i map_server się z nim gryzą.
+    if not _czekaj_az(lambda: not any("slam_gmapping" in w for w in _wydawcy("/map")), 10):
+        _info("SLAM (slam_gmapping) wciąż działa na robocie i nie daje się zatrzymać — zawołaj prowadzącego.")
+        return False
     _na_robocie(K.POLECENIA_ROBOTA["nawigacja"].format(mapa=plik), "nawigacja")
     _info("Uruchamiam nawigację (do 60 s)…")
-    # Najpierw mapa (map_server), potem move_base. Samo /move_base/status nie wystarcza: pojawia się,
+    # Najpierw mapa z map_server, potem move_base. Samo /move_base/status nie wystarcza: pojawia się,
     # nawet gdy mapa się nie wczytała — wtedy AMCL nie ma się do czego lokalizować.
-    if not (_czekaj_na_temat("/map", 30) and _czekaj_na_dane("/map", 15)):
+    if not _czekaj_az(lambda: any("map_server" in w for w in _wydawcy("/map")), 30):
         _info(f"Mapa się nie wczytała (map_server). Log na stacji: {_log('nawigacja')} — albo zawołaj prowadzącego.")
         return False
     if _czekaj_na_temat("/move_base/status", 60):
-        _info(f"Nawigacja działa na mapie „{mapa}”. Teraz ustaw pozycję startową robota.")
+        _info(f"Nawigacja działa na mapie „{mapa}”.")
+        ustaw_parametry_nawigacji(maks_predkosc=K.NAWIGACJA_PREDKOSC, maks_obrot=K.NAWIGACJA_OBROT)
+        _info("Teraz ustaw pozycję startową robota.")
         return True
     _info(f"Mapa wczytana, ale move_base nie wystartował. Log na stacji: {_log('nawigacja')} — albo zawołaj prowadzącego.")
     return False
@@ -1583,7 +1608,12 @@ def gdzie_jestem():
     _wymaga_robota("Lokalizacja")
     polacz()
     from geometry_msgs.msg import PoseWithCovarianceStamped
-    m = _rospy.wait_for_message("/amcl_pose", PoseWithCovarianceStamped, timeout=10)
+    try:
+        m = _rospy.wait_for_message("/amcl_pose", PoseWithCovarianceStamped, timeout=10)
+    except _rospy.exceptions.ROSException:
+        _info("Lokalizacja (AMCL) nie podaje pozycji. Czy uruchom_nawigacje(...) skończyło się napisem "
+              "„Nawigacja działa”? Jeśli tak — zawołaj prowadzącego.")
+        return None
     p, q = m.pose.pose.position, m.pose.pose.orientation
     kat = math.degrees(math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y ** 2 + q.z ** 2)))
     niepewnosc = math.sqrt(m.pose.covariance[0] + m.pose.covariance[7])
@@ -1662,22 +1692,35 @@ def anuluj():
     _stoj()
 
 
-def ustaw_parametry_nawigacji(maks_predkosc=None, odleglosc_bezpieczenstwa=None):
+def ustaw_parametry_nawigacji(maks_predkosc=None, odleglosc_bezpieczenstwa=None, maks_obrot=None):
     """Zmienia parametry nawigacji w trakcie działania.
 
-    maks_predkosc            — największa prędkość jazdy [m/s]
+    maks_predkosc            — największa prędkość jazdy [m/s] (do tyłu: połowa)
     odleglosc_bezpieczenstwa — o ile [m] trasa ma omijać przeszkody (promień „pompowania” przeszkód)
+    maks_obrot               — największa prędkość obrotu [rad/s]
     """
     _wymaga_robota("Parametry nawigacji")
     polacz()
     from dynamic_reconfigure.client import Client
-    if maks_predkosc is not None:
-        maks_predkosc = min(maks_predkosc, K.MAKS_PREDKOSC_LINIOWA)
-        c = Client(K.DR_PLANER_LOKALNY, timeout=5)
-        teraz = c.get_configuration()
-        zmiany = {p: maks_predkosc for p in ("max_vel_x", "max_vel_trans", "max_trans_vel") if p in teraz}
-        c.update_configuration(zmiany)
-        _info(f"Maksymalna prędkość: {maks_predkosc} m/s")
+    if maks_predkosc is not None or maks_obrot is not None:
+        zmiany = {}
+        if maks_predkosc is not None:
+            maks_predkosc = min(maks_predkosc, K.MAKS_PREDKOSC_LINIOWA)
+            zmiany.update({p: maks_predkosc for p in ("max_vel_x", "max_vel_trans", "max_trans_vel")})
+            zmiany.update({p: maks_predkosc / 2 for p in ("max_vel_x_backwards",)})       # TEB
+        if maks_obrot is not None:
+            maks_obrot = min(maks_obrot, K.MAKS_PREDKOSC_KATOWA)
+            zmiany.update({p: maks_obrot for p in ("max_vel_theta", "max_rot_vel")})
+        try:
+            c = Client(K.DR_PLANER_LOKALNY, timeout=15)   # tuż po starcie move_base serwer wstaje chwilę
+            teraz = c.get_configuration()
+            c.update_configuration({p: v for p, v in zmiany.items() if p in teraz})
+            opis = [f"prędkość {maks_predkosc} m/s"] * (maks_predkosc is not None) + \
+                   [f"obrót {maks_obrot} rad/s"] * (maks_obrot is not None)
+            _info("Nawigacja: maksymalna " + ", ".join(opis))
+        except Exception as e:
+            _info(f"UWAGA: nie udało się ograniczyć prędkości nawigacji ({e}). Robot może jechać SZYBKO — "
+                  "nie wysyłaj celu, zawołaj prowadzącego.")
     if odleglosc_bezpieczenstwa is not None:
         ustawione = []
         for serwer in K.DR_INFLACJA:
