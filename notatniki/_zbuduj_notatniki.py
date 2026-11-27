@@ -24,9 +24,12 @@ NOTATNIKI = {
 ("md", """# Ćwiczenie 0: pierwsze kroki
 Komórkę uruchamiasz klawiszami **Shift + Enter**. Uruchamiaj komórki **po kolei, od góry**.
 Zmieniaj tylko wartości w liniach oznaczonych `# ZMIEŃ TUTAJ`."""),
-("md", "**Krok 1.** Połączenie z robotem. Ma się pojawić napis *„Połączono z robotem”*. "
+("md", "**Krok 1.** Połączenie z robotem. W `wybierz_robota(...)` wpisz numer z naklejki na Waszym robocie. "
+ "Uruchomienie programów na robocie trwa ok. 30–60 s. Ma się pojawić napis *„Połączono z robotem”*. "
  "**Sprawdź, czy numer w nawiasie kwadratowym, np. `[robot 3]`, zgadza się z naklejką na Waszym robocie.** Jeśli nie, zawołaj prowadzącego."),
-("kod", START),
+("kod", """from jetbot_warsztat import *
+wybierz_robota(1)   # ZMIEŃ TUTAJ: numer z naklejki na Waszym robocie
+uruchom_robota()"""),
 ("md", "**Krok 2.** Co działa w robocie? Przy napędzie, LiDAR-ze i kamerze powinien być znak ✔."),
 ("kod", "status()"),
 ("md", "**Krok 3.** Krótki przejazd do przodu. Zmień czas na `2.0` i uruchom ponownie. **Pilot trzyma rękę przy robocie!**"),
