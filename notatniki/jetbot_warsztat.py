@@ -1139,6 +1139,62 @@ def panel_sterowania(predkosc=0.15, predkosc_obrotu=1.0, podglad=False):
     display(W.HBox([sterowanie, widok.start()]) if widok else sterowanie)
 
 
+def przycisk_hamulca():
+    """Duży przycisk STOP do osobnego notatnika hamulec.ipynb, otwartego obok przez cały warsztat.
+
+    Komórka stop() w notatniku, w którym właśnie trwa jazda, czeka w kolejce, aż jazda się skończy.
+    Kernel notatnika-hamulca jest zawsze wolny, więc kliknięcie działa od razu, a stop() rozgłasza
+    hamulec do wszystkich notatników stacji (jazda, panele, nawigacja).
+    Połączenie z ROS zestawiamy od razu po uruchomieniu komórki, a nie dopiero przy kliknięciu:
+    świeżo utworzony węzeł potrzebuje ok. 1 s, zanim robot i inne notatniki się z nim połączą.
+    Jeśli robot nie jest jeszcze wybrany albo uruchomiony, łączymy się przy kliknięciu przycisku
+    „Połącz ponownie” albo przy pierwszym kliknięciu STOP.
+    """
+    import ipywidgets as W
+    from IPython.display import display
+    przycisk = W.Button(description="■ STOP", button_style="danger", tooltip="Zatrzymaj robota",
+                        layout=W.Layout(width="100%", height="140px"))
+    try:
+        przycisk.style.font_size = "48px"
+        przycisk.style.font_weight = "bold"
+    except Exception:               # starsze ipywidgets bez tych pól — zostaje zwykła czcionka
+        pass
+    ponownie = W.Button(description="Połącz ponownie", icon="refresh")
+    stan = W.HTML()
+    wyjscie = W.Output()            # komunikaty z kliknięć (bez tego print w obsłudze przycisku znika)
+
+    def lacz():
+        if K.TRYB_DEMO:
+            stan.value = ("<b>Tryb demonstracyjny</b>: przycisk zatrzymuje tylko symulację w TYM notatniku. "
+                          "W innych notatnikach użyj ■ (Interrupt).")
+            return True
+        if _rospy is None:
+            _wczytaj_wybor()        # robot mógł zostać wybrany w innym notatniku już po otwarciu tego
+        if K.ROBOT_IP is None:
+            stan.value = "<b style='color:#b00'>Robot nie jest wybrany</b> — uruchom najpierw 00_start, potem „Połącz ponownie”."
+            return False
+        with wyjscie:
+            ok = polacz()
+        stan.value = (f"<b style='color:#070'>Hamulec gotowy</b> — {_nazwa_robota()} ({K.ROBOT_IP}). Nie zamykaj tego notatnika."
+                      if ok else "<b style='color:#b00'>Brak połączenia z robotem</b> — uruchom robota (00_start), "
+                                 "potem „Połącz ponownie”.")
+        return ok
+
+    def klik(_):
+        przycisk.description = "■ STOP…"
+        with wyjscie:
+            wyjscie.clear_output()
+            if K.TRYB_DEMO or _rospy is not None or lacz():
+                stop()
+                print(time.strftime("%H:%M:%S"), "— STOP wysłany")
+        przycisk.description = "■ STOP"
+
+    przycisk.on_click(klik)
+    ponownie.on_click(lambda _: lacz())
+    lacz()
+    display(W.VBox([przycisk, W.HBox([ponownie, stan]), wyjscie]))
+
+
 # =============================================================================================
 # SLAM i mapy
 # =============================================================================================

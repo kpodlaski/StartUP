@@ -29,6 +29,7 @@ warsztat_materialy/        (katalog tego repozytorium)
 │                              (cwNN.tex generuje _md_do_latex.py z plików .md; kompilacja pdflatex lub xelatex)
 ├── notatniki/             ← kod uruchamiany przez uczestników (stacja robocza zespołu)
 │   ├── 00_start.ipynb … 07_nawigacja.ipynb   (GENEROWANE z _zbuduj_notatniki.py)
+│   ├── hamulec.ipynb                         (GENEROWANY; przycisk STOP otwarty obok przez cały warsztat)
 │   ├── _zbuduj_notatniki.py   generator notatników: poprawki wprowadzać tutaj
 │   ├── konfiguracja.py        JEDYNE miejsce na IP robotów (`ROBOTY_IP`: numer z naklejki → IP), tematy ROS, polecenia launch (wszystko „SPRAWDZIĆ”)
 │   ├── jetbot_warsztat.py     funkcje PL (LiDAR, kamera, ruch, SLAM, nawigacja, szukanie obiektu) + tryb demo

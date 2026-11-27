@@ -82,9 +82,11 @@ Czas
 \item
   W komórce z krótkim przejazdem zmień czas jazdy (\texttt{czas\ =\ 1.0\ \ \#\ ZMIEŃ\ TUTAJ}) na \texttt{2.0} i uruchom ją. \textbf{Pilot} trzyma rękę przy robocie.
 \item
-  Uruchom komórkę z \texttt{stop()}. Zapamiętaj ją, bo to \textbf{hamulec awaryjny}: zatrzymuje robota z~każdego notatnika, także gdy jeździ nim inny notatnik. Gdy w~tym samym notatniku wciąż trwa komórka (\texttt{[*]}), komórka \texttt{stop()} czeka w~kolejce. Wtedy kliknij $\blacksquare$ (\emph{Interrupt}) na pasku notatnika.
+  \textbf{Hamulec awaryjny.} Otwórz notatnik \texttt{hamulec.ipynb} w~nowej karcie (albo obok notatnika z~ćwiczeniem) i~uruchom jego jedyną komórkę. Pojawi się duży czerwony przycisk \textbf{STOP}. Zostaw ten notatnik otwarty przez cały warsztat. Przycisk zatrzymuje robota od razu, bez względu na to, który notatnik nim jeździ.
+\item
+  Przetestuj hamulec: w~\texttt{00\_start.ipynb} uruchom komórkę z~jazdą przez 5~s i~w~trakcie kliknij STOP. Drugi hamulec, w~każdym notatniku: przycisk $\blacksquare$ (\emph{Interrupt}) na pasku notatnika albo klawisze \texttt{Esc}, potem \texttt{I}, \texttt{I}.
 \end{enumerate}
 
 \begin{quote}
-\textbf{Bezpieczeństwo.} Robot jest mały, ale potrafi spaść ze stołu albo wjechać pod nogi. Gdy robot jedzie, pilot jest zawsze przy torze. W razie problemu: komórka \texttt{stop()} albo podnieś robota.
+\textbf{Bezpieczeństwo.} Robot jest mały, ale potrafi spaść ze stołu albo wjechać pod nogi. Gdy robot jedzie, pilot jest zawsze przy torze. W razie problemu: przycisk STOP w~\texttt{hamulec.ipynb}, $\blacksquare$ (\emph{Interrupt}) albo podnieś robota. Komórka \texttt{stop()} w~notatniku zadziała dopiero wtedy, gdy w~tym notatniku nic już nie trwa.
 \end{quote}

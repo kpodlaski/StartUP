@@ -2,10 +2,11 @@
 Generator notatników Jupyter warsztatu „Autonomiczne pojazdy sterowane AI”.
 
 Wejście:  treść komórek zapisana w tym pliku (listy NOTATNIKI → komórki "md"/"kod").
-Wyjście:  pliki 00_start.ipynb … 07_nawigacja.ipynb w tym samym katalogu (nadpisywane, bez wyników).
+Wyjście:  pliki 00_start.ipynb … 07_nawigacja.ipynb i hamulec.ipynb w tym samym katalogu (nadpisywane, bez wyników).
 
 Notatniki są GENEROWANE — poprawki wprowadzaj tutaj i uruchom:
-    python3 _zbuduj_notatniki.py
+    python3 _zbuduj_notatniki.py                  # wszystkie
+    python3 _zbuduj_notatniki.py hamulec.ipynb    # tylko wybrane
 Numeracja kroków w notatnikach odpowiada instrukcjom w ../instrukcje/*.md.
 Kod wywołuje funkcje z jetbot_warsztat.py, detektor.py i perceptron.py (ten sam katalog).
 """
@@ -31,9 +32,24 @@ Zmieniaj tylko wartości w liniach oznaczonych `# ZMIEŃ TUTAJ`."""),
 ("md", "**Krok 3.** Krótki przejazd do przodu. Zmień czas na `2.0` i uruchom ponownie. **Pilot trzyma rękę przy robocie!**"),
 ("kod", """czas = 1.0          # ZMIEŃ TUTAJ  (sekundy)
 jedz(predkosc=0.1, obrot=0.0, czas=czas)"""),
-("md", "**Krok 4. HAMULEC AWARYJNY**: `stop()` zatrzymuje robota z każdego notatnika, także gdy jeździ nim inny notatnik "
- "(panel, jazda, nawigacja). Jeśli w TYM notatniku wciąż trwa komórka (`[*]`), kliknij ■ (*Interrupt*) albo uruchom `stop()` w innym notatniku."),
+("md", """**Krok 4. HAMULEC AWARYJNY.** Otwórz notatnik **`hamulec.ipynb`** w nowej karcie (albo przeciągnij kartę obok tej)
+i uruchom w nim jedyną komórkę. Pojawi się duży czerwony przycisk **STOP**. Zostaw go otwartego przez cały warsztat.
+Test: uruchom poniższą komórkę (jazda 5 s) i w trakcie kliknij STOP w hamulcu. Robot ma stanąć od razu."""),
+("kod", "jedz(predkosc=0.1, obrot=0.0, czas=5.0)"),
+("md", """Drugi hamulec, pod ręką w każdym notatniku: przycisk ■ (*Interrupt*) na pasku albo klawisze `Esc`, potem `I`, `I`.
+Przerywa komórkę, która właśnie trwa (robot staje).
+Komórka `stop()` zatrzymuje robota, ale dopiero gdy w TYM notatniku nic już nie trwa (np. po panelu sterowania)."""),
 ("kod", "stop()"),
+],
+# ------------------------------------------------------------------------------------------
+# Notatnik-hamulec: otwarty obok przez cały warsztat. Bez koniec() na końcu (patrz zbuduj()).
+"hamulec.ipynb": [
+("md", """# HAMULEC AWARYJNY
+Uruchom komórkę poniżej (**Shift + Enter**) i **zostaw ten notatnik otwarty przez cały warsztat**, najlepiej obok notatnika z ćwiczeniem.
+Przycisk **STOP** zatrzymuje robota od razu, bez względu na to, który notatnik nim jeździ (jazda, panel sterowania, nawigacja).
+Nie uruchamiaj tu nic więcej i nie zamykaj tej karty. Po zamknięciu: otwórz ponownie i uruchom komórkę jeszcze raz."""),
+("kod", """from jetbot_warsztat import *
+przycisk_hamulca()"""),
 ],
 # ------------------------------------------------------------------------------------------
 "01_lidar.ipynb": [
@@ -278,11 +294,16 @@ zatrzymuje robota i odłącza ten notatnik. Robot działa dalej, a następny not
 ]
 
 
-def zbuduj():
+BEZ_KONCA = {"hamulec.ipynb"}       # hamulec ma działać cały czas — koniec() by go odłączył
+
+
+def zbuduj(nazwy=None):
     for nazwa, komorki in NOTATNIKI.items():
+        if nazwy and nazwa not in nazwy:
+            continue
         nb = nbf.v4.new_notebook()
         nb.metadata["kernelspec"] = {"name": "python3", "display_name": "Python 3", "language": "python"}
-        if any(typ == "kod" and "jetbot_warsztat" in t for typ, t in komorki):   # notatniki pracujące z robotem
+        if nazwa not in BEZ_KONCA and any(typ == "kod" and "jetbot_warsztat" in t for typ, t in komorki):
             komorki = komorki + KONIEC
         nb.cells = [nbf.v4.new_markdown_cell(t) if typ == "md" else nbf.v4.new_code_cell(t) for typ, t in komorki]
         nbf.write(nb, os.path.join(KATALOG, nazwa))
@@ -290,4 +311,5 @@ def zbuduj():
 
 
 if __name__ == "__main__":
-    zbuduj()
+    import sys
+    zbuduj(set(sys.argv[1:]))

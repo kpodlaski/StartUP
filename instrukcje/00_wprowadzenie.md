@@ -43,6 +43,7 @@ Podział pracy ustalacie sami. Pilnujcie tylko dwóch zasad:
 1. Otwórz `00_start.ipynb`. Uruchom pierwszą komórkę (połączenie z robotem). Ma pojawić się komunikat *„Połączono z robotem”*. **Sprawdź, czy numer w komunikacie, np. `[robot 3]`, zgadza się z naklejką na Waszym robocie.** Jeśli nie, zawołaj prowadzącego.
 2. Uruchom komórkę `status()`. Przy napędzie, LiDAR-ze i kamerze powinien być znak ✔.
 3. W komórce z krótkim przejazdem zmień czas jazdy (`czas = 1.0  # ZMIEŃ TUTAJ`) na `2.0` i uruchom ją. **Pilot** trzyma rękę przy robocie.
-4. Uruchom komórkę z `stop()`. Zapamiętaj ją, bo to **hamulec awaryjny**: zatrzymuje robota z każdego notatnika, także gdy jeździ nim inny notatnik. Gdy w tym samym notatniku wciąż trwa komórka (`[*]`), komórka `stop()` czeka w kolejce. Wtedy kliknij ■ (*Interrupt*) na pasku notatnika.
+4. **Hamulec awaryjny.** Otwórz notatnik `hamulec.ipynb` w nowej karcie (albo obok notatnika z ćwiczeniem) i uruchom jego jedyną komórkę. Pojawi się duży czerwony przycisk **STOP**. Zostaw ten notatnik otwarty przez cały warsztat. Przycisk zatrzymuje robota od razu, bez względu na to, który notatnik nim jeździ.
+5. Przetestuj hamulec: w `00_start.ipynb` uruchom komórkę z jazdą przez 5 s i w trakcie kliknij STOP. Drugi hamulec, w każdym notatniku: przycisk ■ (*Interrupt*) na pasku notatnika albo klawisze `Esc`, potem `I`, `I`.
 
-> ⚠️ **Bezpieczeństwo.** Robot jest mały, ale potrafi spaść ze stołu albo wjechać pod nogi. Gdy robot jedzie, pilot jest zawsze przy torze. W razie problemu: komórka `stop()` albo podnieś robota.
+> ⚠️ **Bezpieczeństwo.** Robot jest mały, ale potrafi spaść ze stołu albo wjechać pod nogi. Gdy robot jedzie, pilot jest zawsze przy torze. W razie problemu: przycisk STOP w `hamulec.ipynb`, ■ (*Interrupt*) albo podnieś robota. Komórka `stop()` w notatniku zadziała dopiero wtedy, gdy w tym notatniku nic już nie trwa.
