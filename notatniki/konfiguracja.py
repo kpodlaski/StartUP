@@ -110,6 +110,13 @@ WZORCE_PROCESOW = {
     "slam": "slam_gmapping",
     "nawigacja": "move_base|amcl|map_server",
 }
+# Węzły ROS tych programów. Zatrzymujemy je najpierw przez `rosnode kill` (czyste wyjście z wyrejestrowaniem
+# z mastera). Sam pkill zabija proces, ale master dalej go pokazuje (np. martwy /slam_gmapping jako wydawca /map);
+# dlatego po pkill jeszcze `rosnode cleanup` usuwa martwe wpisy.
+WEZLY_PROCESOW = {
+    "slam": "/slam_gmapping",
+    "nawigacja": "/move_base /amcl /map_server",
+}
 
 # --------------------------------------------------------------------------------------------
 # Tematy ROS                                                                         SPRAWDZIĆ
