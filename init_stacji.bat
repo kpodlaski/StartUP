@@ -7,7 +7,7 @@ rem  1. Materialy: pierwszy raz "git clone", na kolejnych warsztatach aktualizac
 rem     Zmiany uczniow z poprzednich zajec (notatniki itp.) trafiaja do "git stash" - nie gina,
 rem     da sie je odzyskac (git stash list / git stash show -p). Pliki lokalne stacji wpisane
 rem     w .gitignore (wybor robota notatniki\.wybrany_robot, klucze ssh) zostaja bez zmian.
-rem  2. Obraz Dockera: budowany tylko, gdy go nie ma albo gdy zmienil sie katalog docker\.
+rem  2. Obraz Dockera: budowany tylko, gdy go nie ma albo gdy zmienil sie docker\Dockerfile.
 rem  3. Start kontenera z JupyterLab (stary kontener jest zastepowany) i otwarcie przegladarki.
 rem
 rem  Git: jesli nie ma go w Windowsie, skrypt uzywa gita z obrazu alpine/git (przez Dockera).
@@ -95,7 +95,7 @@ for %%A in ("%LOKALNE%") do if %%~zA GTR 0 (
   echo         Nie aktualizuje, zeby ich nie skasowac. Uruchamiam wersje lokalna.
   goto docker
 )
-call :git rev-parse HEAD:docker > "%PRZED%" 2>nul
+call :git rev-parse HEAD:docker/Dockerfile > "%PRZED%" 2>nul
 call :git status --porcelain > "%STAN%"
 for %%A in ("%STAN%") do if %%~zA GTR 0 (
   echo Zmiany z poprzednich zajec odkladam do "git stash" ^(do odzyskania^).
@@ -106,10 +106,10 @@ if errorlevel 1 (
   echo [BLAD] Nie udalo sie ustawic wersji z repozytorium.
   goto blad
 )
-call :git rev-parse HEAD:docker > "%PO%" 2>nul
+call :git rev-parse HEAD:docker/Dockerfile > "%PO%" 2>nul
 fc "%PRZED%" "%PO%" >nul 2>&1
 if errorlevel 1 (
-  echo Katalog docker\ sie zmienil - obraz zostanie przebudowany.
+  echo Zmienil sie docker\Dockerfile - obraz zostanie przebudowany.
   set "BUDUJ=1"
 )
 

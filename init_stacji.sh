@@ -5,7 +5,8 @@
 #  1. Materiały: pierwszy raz `git clone`, na kolejnych warsztatach aktualizacja do wersji z repo.
 #     Zmiany uczniów z poprzednich zajęć trafiają do `git stash` (do odzyskania: git stash list),
 #     pliki lokalne stacji z .gitignore (notatniki/.wybrany_robot, klucze ssh) zostają.
-#  2. Obraz Dockera: budowany tylko, gdy go nie ma albo gdy zmienił się katalog docker/.
+#  2. Obraz Dockera: budowany tylko, gdy go nie ma albo gdy zmienił się docker/Dockerfile (obraz nie kopiuje
+#     innych plików z docker/, więc zmiany start.sh, docker-compose.yml itp. nie wymagają przebudowy).
 #  3. Start kontenera z JupyterLab (stary kontener jest zastępowany).
 #
 #  Git: jeśli go nie ma, używany jest obraz alpine/git. Bez internetu aktualizacja jest pomijana.
@@ -56,14 +57,14 @@ main() {
             echo "        Nie aktualizuję, żeby ich nie skasować. Uruchamiam wersję lokalną."
         else
             local przed po
-            przed=$(g rev-parse HEAD:docker 2>/dev/null || true)
+            przed=$(g rev-parse HEAD:docker/Dockerfile 2>/dev/null || true)
             if [[ -n "$(g status --porcelain)" ]]; then
                 echo "Zmiany z poprzednich zajęć odkładam do „git stash” (do odzyskania)."
                 g stash push --include-untracked -m "init_stacji $(date '+%F %T')" || blad "git stash nie powiódł się."
             fi
             g reset --hard "origin/$GALAZ" || blad "Nie udało się ustawić wersji z repozytorium."
-            po=$(g rev-parse HEAD:docker 2>/dev/null || true)
-            if [[ "$przed" != "$po" ]]; then echo "Katalog docker/ się zmienił — obraz zostanie przebudowany."; buduj=1; fi
+            po=$(g rev-parse HEAD:docker/Dockerfile 2>/dev/null || true)
+            if [[ "$przed" != "$po" ]]; then echo "Zmienił się docker/Dockerfile — obraz zostanie przebudowany."; buduj=1; fi
         fi
     else
         if [[ -e "$KATALOG" && -n "$(ls -A "$KATALOG" 2>/dev/null)" ]]; then

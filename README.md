@@ -82,7 +82,7 @@ Jeden dwuklik na każdej stacji: `init_stacji.bat` (Windows) albo `./init_stacji
    na kolejnych warsztatach aktualizuje katalog do wersji z repozytorium. Zmiany uczniów z poprzednich zajęć
    (notatniki, własne pliki) odkłada do `git stash`, więc nie giną (`git stash list`, `git stash show -p`).
    Zostają pliki lokalne stacji z `.gitignore`: wybór robota (`notatniki/.wybrany_robot`) i klucze ssh;
-2. **buduje obraz Dockera** tylko wtedy, gdy go nie ma albo gdy zmienił się katalog `docker/`
+2. **buduje obraz Dockera** tylko wtedy, gdy go nie ma albo gdy zmienił się `docker/Dockerfile`
    (obraz wczytany przez `docker load` nie jest budowany ponownie);
 3. **uruchamia kontener** (stary zastępuje, także ten uruchomiony z innej kopii materiałów, np. z pendrive'a)
    i otwiera http://127.0.0.1:8888.
@@ -95,7 +95,7 @@ Skrypt można trzymać poza repozytorium (pulpit, pendrive); zapory nie ustawia 
 
 **Pierwszy start danego dnia** aktualizuje materiały tak jak `init_stacji` (w katalogu, w którym leży `docker/`):
 zmiany uczniów z poprzednich zajęć idą do `git stash`, notatniki są czyste i w aktualnej wersji, obraz jest przebudowywany,
-gdy zmienił się `docker/`. **Kolejne starty tego samego dnia** (np. restart w trakcie zajęć) tylko uruchamiają kontener,
+gdy zmienił się `docker/Dockerfile`. **Kolejne starty tego samego dnia** (np. restart w trakcie zajęć) tylko uruchamiają kontener,
 więc praca uczniów zostaje. Datę ostatniej aktualizacji trzyma plik `.stacja_aktualizacja` (w `.gitignore`).
 Opcje: `--aktualizuj` (wymuś, także w trakcie dnia) i `--bez-aktualizacji`. Kopia z lokalnymi commitami,
 których nie ma w repozytorium (np. robocza kopia autora), nie jest resetowana; skrypt tylko ostrzega.
