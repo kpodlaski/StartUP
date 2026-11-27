@@ -383,8 +383,12 @@ def _zatrzymaj(nazwa):
         # „[s]lam” zamiast „slam”: wzorzec nie pasuje do własnego wiersza polecenia powłoki ssh,
         # więc pkill nie zabija powłoki, która go uruchomiła.
         wzorzec = "|".join(f"[{w[0]}]{w[1:]}" for w in K.WZORCE_PROCESOW[nazwa].split("|"))
+        # Węzły też z „[x]yz”: inaczej nazwa w tekście polecenia pasowałaby do pkill -f poniżej i pkill zabiłby
+        # powłokę wykonującą to polecenie, zanim dojdzie do pkill -9 i rosnode cleanup.
         wezly = K.WEZLY_PROCESOW.get(nazwa)
-        przed = f"rosnode kill {wezly} >/dev/null 2>&1; sleep 1; " if wezly else ""
+        wezly = "|".join(f"[{w[0]}]{w[1:]}" for w in wezly.split("|")) if wezly else None
+        przed = (f"rosnode list 2>/dev/null | grep -E '^/({wezly})' | xargs -r rosnode kill >/dev/null 2>&1; sleep 1; "
+                 if wezly else "")
         po = "; echo y | rosnode cleanup >/dev/null 2>&1" if wezly else ""
         _na_robocie(f"{przed}pkill -f '{wzorzec}'; sleep 2; pkill -9 -f '{wzorzec}'{po}; true")
 

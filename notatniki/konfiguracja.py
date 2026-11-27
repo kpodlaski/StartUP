@@ -113,9 +113,11 @@ WZORCE_PROCESOW = {
 # Węzły ROS tych programów. Zatrzymujemy je najpierw przez `rosnode kill` (czyste wyjście z wyrejestrowaniem
 # z mastera). Sam pkill zabija proces, ale master dalej go pokazuje (np. martwy /slam_gmapping jako wydawca /map);
 # dlatego po pkill jeszcze `rosnode cleanup` usuwa martwe wpisy.
+# Wyrażenie regularne na POCZĄTEK nazwy węzła: map_server z Melodic nadaje sobie nazwę anonimową
+# (/map_server_1795809189031159387), więc dokładna nazwa nie wystarcza.
 WEZLY_PROCESOW = {
-    "slam": "/slam_gmapping",
-    "nawigacja": "/move_base /amcl /map_server",
+    "slam": "slam_gmapping",
+    "nawigacja": "move_base|amcl|map_server",
 }
 
 # --------------------------------------------------------------------------------------------
