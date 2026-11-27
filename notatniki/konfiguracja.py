@@ -54,8 +54,13 @@ ROBOT_UZYTKOWNIK = "jetbot"            # login ssh na Jetbocie                  
 # Hasło ssh (domyślne na obrazie Waveshare). Gdy w kontenerze jest klucz ssh dopisany na robocie, używany jest klucz;
 # hasło to droga zapasowa i domyślna. Roboty są w zamkniętej sieci warsztatu — hasło jawnie w pliku jest tu akceptowalne.
 ROBOT_HASLO = "jetbot"                                                                          # SPRAWDZIĆ
-ROBOT_KATALOG_MAP = "~/mapy"           # gdzie na robocie zapisujemy mapy z SLAM (oryginał — z niego korzysta nawigacja)
+# Gdzie na robocie zapisujemy mapy z SLAM (oryginał — z niego korzysta nawigacja). W poleceniach powłoki $HOME,
+# nie „~”: bash nie rozwija tyldy w środku słowa (patrz polecenie "nawigacja").
+ROBOT_KATALOG_MAP = "$HOME/mapy"
 # Kopia map na stacji (pgm + yaml + podgląd png), widoczna w przeglądarce plików Jupytera; nie trafia do repo.
+# Logi programów uruchamianych na robocie (wyjście ssh) — też na stacji, w katalogu notatników (widoczne w Jupyterze
+# i na hoście, przeżywają odtworzenie kontenera); nie trafiają do repo.
+KATALOG_LOGOW = os.path.join(os.path.dirname(os.path.abspath(__file__)), "logi")
 KATALOG_MAP_STACJI = os.path.join(os.path.dirname(os.path.abspath(__file__)), "mapy")
 
 # Polecenie przygotowujące środowisko ROS na robocie (wykonywane przed każdym poleceniem zdalnym).
@@ -86,7 +91,13 @@ POLECENIA_ROBOTA = {
         "_map_update_interval:={aktualizacja} _particles:={czastki}"
     ),
     "zapisz_mape": "mkdir -p {katalog} && rosrun map_server map_saver -f {katalog}/{nazwa}",
-    "nawigacja": "roslaunch jetbot_pro navigation.launch map_file:={katalog}/{nazwa}.yaml",  # SPRAWDZIĆ
+    # Nawigacja: NIE jetbot_pro/nav.launch — ten dołącza jeszcze raz jetbot.launch, lidar.launch i csi_camera.launch,
+    # które już działają z uruchom_robota() (dwa sterowniki na tym samym sprzęcie). Uruchamiamy tylko brakujące
+    # części nav.launch: map_server z naszą mapą + amcl.launch + move_base.launch (sprawdzone na robocie 2026-11-27).
+    # {mapa} = pełna ścieżka z $HOME (nie „~”: bash nie rozwija tyldy w środku słowa, np. po „map_file:=”).
+    # Nawiasy { …; } grupują oba programy, żeby oba dostały środowisko ROS z ROBOT_SRODOWISKO.
+    "nawigacja": ("{{ rosrun map_server map_server {mapa} & "
+                  "roslaunch $(rospack find jetbot_pro)/launch/amcl.launch $(rospack find jetbot_pro)/launch/move_base.launch; }}"),
 }
 
 # Wzorce procesów do ubicia przy zatrzymywaniu (pkill -f) — działają także z innego kernela/notatnika
@@ -109,7 +120,7 @@ TEMAT_PREDKOSC = "/cmd_vel"
 TEMAT_KAMERA = "/csi_cam_0/image_raw"          # sensor_msgs/Image (rgb8 lub bgr8)
 TEMAT_POZYCJA_STARTOWA = "/initialpose"
 TEMAT_CZASTKI = "/particlecloud"               # geometry_msgs/PoseArray z AMCL (podgląd mapy)
-TEMAT_PLAN = "/move_base/NavfnROS/plan"        # nav_msgs/Path; przy GlobalPlanner: /move_base/GlobalPlanner/plan
+TEMAT_PLAN = "/move_base/GlobalPlanner/plan"   # nav_msgs/Path; jetbot_pro/config/diff: global_planner/GlobalPlanner (2026-11-27)
 TEMAT_CEL = "/move_base/current_goal"          # geometry_msgs/PoseStamped
 RAMKA_ROBOTA = "base_footprint"                # ramka TF robota (ta sama co _base_frame w poleceniu "slam")
 AKCJA_NAWIGACJI = "move_base"
@@ -125,8 +136,10 @@ LIDAR_POLOZENIE = (0.0, 0.0, 0.10)              # x (do przodu), y (w lewo), z (
 # Kamera Jetbota jest szerokokątna (rybie oko); zdjęcia testowe sugerują ok. 120°.        SPRAWDZIĆ
 KAMERA_KAT_POZIOMY = 120.0
 
-# Serwery dynamic_reconfigure nawigacji (zależą od planera lokalnego w navigation.launch).  SPRAWDZIĆ
-DR_PLANER_LOKALNY = "/move_base/DWAPlannerROS"
+# Serwery dynamic_reconfigure nawigacji. jetbot_pro/config/diff (sprawdzone 2026-11-27): planer lokalny TEB;
+# lokalna mapa kosztów ma warstwy (plugins) z inflation_layer, globalna jest w starym formacie (costmap_2d sam
+# tworzy z niego warstwy o tych samych nazwach — jeśli którejś nie ma, ustaw_parametry_nawigacji ją pomija).
+DR_PLANER_LOKALNY = "/move_base/TebLocalPlannerROS"
 DR_INFLACJA = ["/move_base/global_costmap/inflation_layer", "/move_base/local_costmap/inflation_layer"]
 
 # --------------------------------------------------------------------------------------------

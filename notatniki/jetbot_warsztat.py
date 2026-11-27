@@ -40,7 +40,12 @@ Skan = namedtuple("Skan", ["katy", "odleglosci"])   # katy w stopniach (0 = na w
 _rospy = None
 _wydawca_predkosci = None
 _procesy = {}
-_KATALOG_LOGOW = os.path.expanduser("~/.warsztat_logi")
+_KATALOG_LOGOW = K.KATALOG_LOGOW
+
+
+def _log(nazwa):
+    """Ścieżka logu programu `nazwa` względem katalogu notatnika (do komunikatów)."""
+    return os.path.relpath(os.path.join(_KATALOG_LOGOW, f"{nazwa}.log"), os.getcwd())
 
 
 # =============================================================================================
@@ -350,7 +355,7 @@ def _ssh_srodowisko():
 
 
 def _na_robocie(polecenie, nazwa=None):
-    """Uruchamia polecenie na robocie przez ssh. Z `nazwa` — w tle (log w ~/.warsztat_logi/<nazwa>.log)."""
+    """Uruchamia polecenie na robocie przez ssh. Z `nazwa` — w tle (log NA STACJI: K.KATALOG_LOGOW/<nazwa>.log)."""
     pelne = f"{K.ROBOT_SRODOWISKO.format(ip=K.ROBOT_IP)} && {polecenie}"
     cel = f"{K.ROBOT_UZYTKOWNIK}@{K.ROBOT_IP}"
     if nazwa is None:
@@ -431,7 +436,7 @@ def uruchom_robota():
             if rosgraph.is_master_online():
                 break
         else:
-            _info("roscore nie wystartował — sprawdź log ~/.warsztat_logi/roscore.log")
+            _info(f"roscore nie wystartował — sprawdź log {_log('roscore')} (na stacji, otwórz w przeglądarce plików)")
             return False
     polacz()
     _uruchom_tf_lidaru()
@@ -459,7 +464,7 @@ def uruchom_robota():
         jest = _czekaj_na_temat(temat, 60) and _czekaj_na_dane(temat, 60)
         _info(f"{nazwa:7s} {temat:28s} {'OK' if jest else 'BRAK DANYCH — zawołaj prowadzącego'}")
         if not jest:
-            print(f"    log: ~/.warsztat_logi/{nazwa}.log  (podgląd: !tail -20 ~/.warsztat_logi/{nazwa}.log); "
+            print(f"    log na stacji: {_log(nazwa)}  (podgląd: !tail -20 {_log(nazwa)}); "
                   "po usunięciu przyczyny uruchom_robota() jeszcze raz")
         ok &= jest
     return ok
@@ -1247,7 +1252,7 @@ def uruchom_slam(rozdzielczosc=0.05, zasieg=6.0, aktualizacja=2.0, czastki=30):
         _info(f"SLAM działa (kratka {rozdzielczosc * 100:.0f} cm, zasięg {zasieg} m, co {aktualizacja} s, "
               f"{czastki} cząstek). Teraz jedź robotem (panel sterowania z podglądem mapy).")
         return True
-    _info("SLAM nie wystartował — sprawdź ~/.warsztat_logi/slam.log albo zawołaj prowadzącego.")
+    _info(f"SLAM nie wystartował — sprawdź log {_log('slam')} (na stacji) albo zawołaj prowadzącego.")
     return False
 
 
@@ -1315,7 +1320,7 @@ def lista_map():
     _wymaga_robota("Lista map")
     w = _na_robocie(f"ls -1 {K.ROBOT_KATALOG_MAP}/*.yaml 2>/dev/null | xargs -n1 basename | sed 's/.yaml$//'")
     mapy = [m for m in w.stdout.split() if m]
-    print(f"Mapy na robocie ({K.ROBOT_KATALOG_MAP}):", ", ".join(mapy) if mapy else "(brak)")
+    print(f"Mapy na robocie ({K.ROBOT_KATALOG_MAP.replace('$HOME', '~')}):", ", ".join(mapy) if mapy else "(brak)")
     if os.path.isdir(K.KATALOG_MAP_STACJI):
         na_stacji = sorted(f[:-4] for f in os.listdir(K.KATALOG_MAP_STACJI) if f.endswith(".png"))
         print(f"Podglądy na tej stacji ({os.path.relpath(K.KATALOG_MAP_STACJI, os.getcwd())}/):",
@@ -1516,14 +1521,24 @@ def uruchom_nawigacje(mapa):
     """Uruchamia nawigację (map_server + AMCL + move_base) na zapisanej mapie."""
     _wymaga_robota("Nawigacja")
     polacz()
+    plik = f"{K.ROBOT_KATALOG_MAP}/{mapa}.yaml"
+    if _na_robocie(f"test -f {plik}").returncode != 0:
+        _info(f"Na robocie nie ma mapy „{mapa}” ({plik.replace('$HOME', '~')}). Popraw nazwę — zapisane mapy:")
+        lista_map()
+        return False
     zatrzymaj_slam(cicho=True)
     zatrzymaj_nawigacje(cicho=True)
-    _na_robocie(K.POLECENIA_ROBOTA["nawigacja"].format(katalog=K.ROBOT_KATALOG_MAP, nazwa=mapa), "nawigacja")
+    _na_robocie(K.POLECENIA_ROBOTA["nawigacja"].format(mapa=plik), "nawigacja")
     _info("Uruchamiam nawigację (do 60 s)…")
+    # Najpierw mapa (map_server), potem move_base. Samo /move_base/status nie wystarcza: pojawia się,
+    # nawet gdy mapa się nie wczytała — wtedy AMCL nie ma się do czego lokalizować.
+    if not (_czekaj_na_temat("/map", 30) and _czekaj_na_dane("/map", 15)):
+        _info(f"Mapa się nie wczytała (map_server). Log na stacji: {_log('nawigacja')} — albo zawołaj prowadzącego.")
+        return False
     if _czekaj_na_temat("/move_base/status", 60):
         _info(f"Nawigacja działa na mapie „{mapa}”. Teraz ustaw pozycję startową robota.")
         return True
-    _info("Nawigacja nie wystartowała — sprawdź ~/.warsztat_logi/nawigacja.log albo zawołaj prowadzącego.")
+    _info(f"Mapa wczytana, ale move_base nie wystartował. Log na stacji: {_log('nawigacja')} — albo zawołaj prowadzącego.")
     return False
 
 
@@ -1664,9 +1679,17 @@ def ustaw_parametry_nawigacji(maks_predkosc=None, odleglosc_bezpieczenstwa=None)
         c.update_configuration(zmiany)
         _info(f"Maksymalna prędkość: {maks_predkosc} m/s")
     if odleglosc_bezpieczenstwa is not None:
+        ustawione = []
         for serwer in K.DR_INFLACJA:
-            Client(serwer, timeout=5).update_configuration({"inflation_radius": odleglosc_bezpieczenstwa})
-        _info(f"Odległość bezpieczeństwa: {odleglosc_bezpieczenstwa} m")
+            try:
+                Client(serwer, timeout=5).update_configuration({"inflation_radius": odleglosc_bezpieczenstwa})
+                ustawione.append(serwer.split("/")[2])          # global_costmap / local_costmap
+            except Exception:
+                pass                                            # tej warstwy nie ma w konfiguracji move_base
+        if ustawione:
+            _info(f"Odległość bezpieczeństwa: {odleglosc_bezpieczenstwa} m ({', '.join(ustawione)})")
+        else:
+            _info("Nie udało się zmienić odległości bezpieczeństwa — nie znalazłem warstw inflacji move_base.")
 
 
 # =============================================================================================
